@@ -1,0 +1,23 @@
+{
+  "name": "linkedin-connection-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-only Chrome extension to capture LinkedIn job details and fill personalized messages from templates.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "node scripts/build.mjs --clean",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.289",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
+  }
+}

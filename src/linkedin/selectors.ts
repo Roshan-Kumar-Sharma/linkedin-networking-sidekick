@@ -1,0 +1,32 @@
+export const jobTitleSelectors = [
+  "[data-testid='job-details-jobs-unified-top-card-title']",
+  ".job-details-jobs-unified-top-card__job-title h1",
+  ".job-details-jobs-unified-top-card__job-title",
+  ".jobs-unified-top-card__job-title h1",
+  ".t-24.job-details-jobs-unified-top-card__job-title",
+  "main h1"
+];
+
+export const companyNameSelectors = [
+  "[data-testid='job-details-jobs-unified-top-card-company-name']",
+  ".job-details-jobs-unified-top-card__company-name a",
+  ".job-details-jobs-unified-top-card__company-name",
+  ".jobs-unified-top-card__company-name a",
+  ".jobs-unified-top-card__company-name"
+];
+
+export const composerSelectors = [
+  ".msg-form__contenteditable[contenteditable='true']",
+  ".msg-overlay-bubble-header + div .msg-form__contenteditable[contenteditable='true']",
+  "div[role='textbox'][contenteditable='true'][aria-label*='message']",
+  "div[role='textbox'][contenteditable='true']"
+];
+
+export const recipientNameSelectors = [
+  ".msg-thread__link-to-profile .hoverable-link-text span[aria-hidden='true']",
+  ".msg-overlay-bubble-header__title .truncate",
+  ".msg-overlay-bubble-header__title span[aria-hidden='true']",
+  ".message-anywhere-card__header h2 span[aria-hidden='true']",
+  ".msg-title-bar__title-text",
+  ".artdeco-entity-lockup__title span[aria-hidden='true']"
+];
