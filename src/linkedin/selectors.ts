@@ -12,7 +12,11 @@ export const companyNameSelectors = [
   ".job-details-jobs-unified-top-card__company-name a",
   ".job-details-jobs-unified-top-card__company-name",
   ".jobs-unified-top-card__company-name a",
-  ".jobs-unified-top-card__company-name"
+  ".jobs-unified-top-card__company-name",
+  "main a[href*='linkedin.com/company/'][href*='/life/']",
+  "main a[href^='/company/'][href*='/life/']",
+  "main a[href*='linkedin.com/company/']",
+  "main a[href^='/company/']"
 ];
 
 export const composerSelectors = [

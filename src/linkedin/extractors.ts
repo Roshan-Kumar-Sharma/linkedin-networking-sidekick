@@ -7,6 +7,11 @@ import {
 import type { JobDraft } from "../shared/types";
 import { cleanLinkedInUrl, dedupeWhitespace, trimToEmpty } from "../shared/utils";
 
+interface ParsedTitle {
+  jobTitle: string;
+  companyName: string;
+}
+
 function firstVisibleText(documentRoot: Document | ShadowRoot, selectors: string[]): string {
   for (const selector of selectors) {
     const candidate = documentRoot.querySelector<HTMLElement>(selector);
@@ -28,6 +33,47 @@ function firstVisibleText(documentRoot: Document | ShadowRoot, selectors: string
 function getMetaContent(documentRoot: Document, selector: string): string {
   const content = documentRoot.querySelector<HTMLMetaElement>(selector)?.content ?? "";
   return dedupeWhitespace(content);
+}
+
+function parseJobTitle(rawTitle: string): ParsedTitle {
+  const normalizedTitle = dedupeWhitespace(
+    rawTitle
+      .replace(/\s*\|\s*LinkedIn.*$/i, "")
+      .replace(/\s*-\s*LinkedIn.*$/i, "")
+  );
+
+  if (!normalizedTitle) {
+    return {
+      jobTitle: "",
+      companyName: ""
+    };
+  }
+
+  const pipeParts = normalizedTitle
+    .split("|")
+    .map((part) => dedupeWhitespace(part))
+    .filter(Boolean);
+
+  if (pipeParts.length > 1) {
+    return {
+      jobTitle: pipeParts.slice(0, -1).join(" | "),
+      companyName: pipeParts.at(-1) ?? ""
+    };
+  }
+
+  const atMatch = normalizedTitle.match(/^(.*?)\s+at\s+(.*?)$/i);
+
+  if (atMatch) {
+    return {
+      jobTitle: dedupeWhitespace(atMatch[1] ?? ""),
+      companyName: dedupeWhitespace(atMatch[2] ?? "")
+    };
+  }
+
+  return {
+    jobTitle: normalizedTitle,
+    companyName: ""
+  };
 }
 
 function flattenStructuredData(value: unknown): Record<string, unknown>[] {
@@ -80,20 +126,19 @@ function readStructuredJobData(documentRoot: Document): Partial<JobDraft> {
           record["identifier"] && typeof record["identifier"] === "object"
             ? (record["identifier"] as Record<string, unknown>)
             : null;
+        const parsedTitle = parseJobTitle(
+          trimToEmpty(String(record["title"] ?? record["name"] ?? record["headline"] ?? ""))
+        );
+        const fallbackCompanySource =
+          hiringOrganization?.["name"] ??
+          identifier?.["name"] ??
+          record["company"] ??
+          record["author"] ??
+          "";
 
         return {
-          jobTitle: trimToEmpty(
-            String(record["title"] ?? record["name"] ?? record["headline"] ?? "")
-          ),
-          companyName: trimToEmpty(
-            String(
-              hiringOrganization?.["name"] ??
-                identifier?.["name"] ??
-                record["company"] ??
-                record["author"] ??
-                ""
-            )
-          )
+          jobTitle: parsedTitle.jobTitle,
+          companyName: trimToEmpty(parsedTitle.companyName || String(fallbackCompanySource))
         };
       }
     } catch {
@@ -113,35 +158,26 @@ function readTitleFallback(documentRoot: Document): Partial<JobDraft> {
     return {};
   }
 
-  const normalizedTitle = rawTitle
-    .replace(/\s*\|\s*LinkedIn.*$/i, "")
-    .replace(/\s*-\s*LinkedIn.*$/i, "")
-    .trim();
-
-  const atMatch = normalizedTitle.match(/^(.*?)\s+at\s+(.*?)$/i);
-
-  if (atMatch) {
-    return {
-      jobTitle: dedupeWhitespace(atMatch[1] ?? ""),
-      companyName: dedupeWhitespace(atMatch[2] ?? "")
-    };
-  }
+  const parsedTitle = parseJobTitle(rawTitle);
 
   return {
-    jobTitle: normalizedTitle
+    jobTitle: parsedTitle.jobTitle,
+    companyName: parsedTitle.companyName
   };
 }
 
 export function extractJobDraft(documentRoot: Document, pageUrl: string): JobDraft | null {
   const structuredData = readStructuredJobData(documentRoot);
   const titleFallback = readTitleFallback(documentRoot);
+  const extractedTitle = parseJobTitle(firstVisibleText(documentRoot, jobTitleSelectors));
   const companyName = trimToEmpty(
     firstVisibleText(documentRoot, companyNameSelectors) ||
       structuredData.companyName ||
+      extractedTitle.companyName ||
       titleFallback.companyName
   );
   const jobTitle = trimToEmpty(
-    firstVisibleText(documentRoot, jobTitleSelectors) ||
+    extractedTitle.jobTitle ||
       structuredData.jobTitle ||
       titleFallback.jobTitle
   );

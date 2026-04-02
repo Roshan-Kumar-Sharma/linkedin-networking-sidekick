@@ -32,10 +32,10 @@ export function dedupeWhitespace(value: string): string {
 export function cleanLinkedInUrl(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
-    url.searchParams.delete("trackingId");
-    url.searchParams.delete("trk");
+    url.search = "";
+    url.hash = "";
     return url.toString();
   } catch {
-    return rawUrl.trim();
+    return rawUrl.trim().split(/[?#]/, 1)[0] ?? rawUrl.trim();
   }
 }
