@@ -12,6 +12,22 @@ interface ParsedTitle {
   companyName: string;
 }
 
+function normalizeRecipientName(rawValue: string): string {
+  const normalized = dedupeWhitespace(rawValue);
+
+  if (!normalized) {
+    return "";
+  }
+
+  for (const separator of [" - ", " | ", " • ", " · "]) {
+    if (normalized.includes(separator)) {
+      return dedupeWhitespace(normalized.split(separator)[0] ?? "");
+    }
+  }
+
+  return normalized;
+}
+
 function firstVisibleText(documentRoot: Document | ShadowRoot, selectors: string[]): string {
   for (const selector of selectors) {
     const candidate = documentRoot.querySelector<HTMLElement>(selector);
@@ -211,7 +227,7 @@ export function extractRecipientName(documentRoot: Document): string {
     const value = firstVisibleText(documentRoot, [selector]);
 
     if (value && !/^messaging$/i.test(value)) {
-      return value;
+      return normalizeRecipientName(value);
     }
   }
 

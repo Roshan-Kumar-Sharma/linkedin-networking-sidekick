@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ContextResponse, FillMessageResponse, JobDraftResponse } from "../shared/messages";
+import type { ContextResponse, JobDraftResponse, RecipientResponse } from "../shared/messages";
 import { buildTemplateVariables, renderTemplate } from "../shared/template";
 import { ensureInitialized, getActiveJob, getState, saveJobDraft, saveTemplates, setActiveJob } from "../shared/storage";
 import type { ExtensionState, JobDraft, JobContext, TabContext, TemplateId } from "../shared/types";
@@ -76,9 +76,10 @@ export function App() {
     employee: "",
     hr: ""
   });
+  const [previewTemplateId, setPreviewTemplateId] = useState<TemplateId>("employee");
   const [status, setStatus] = useState<StatusState>({
     tone: "neutral",
-    text: "Open a LinkedIn job page to save a role, then open chat to fill a message."
+    text: "Open a LinkedIn job page to capture the role, then open the LinkedIn popup/chat and copy a personalized template."
   });
   const [busy, setBusy] = useState(false);
 
@@ -128,10 +129,10 @@ export function App() {
     }
 
     return renderTemplate(
-      templates.employee,
+      templates[previewTemplateId],
       buildTemplateVariables(activeJob, recipientName.trim())
     );
-  }, [activeJob, recipientName, templates.employee]);
+  }, [activeJob, previewTemplateId, recipientName, templates]);
 
   async function handleSaveTemplates(): Promise<void> {
     setBusy(true);
@@ -192,16 +193,35 @@ export function App() {
     });
   }
 
+  async function handleExtractRecipientName(): Promise<void> {
+    const response = await sendTabMessage<RecipientResponse>({ type: "GET_RECIPIENT_NAME" });
+    const extractedName = response?.ok ? response.recipientName.trim() : "";
+
+    if (!extractedName) {
+      setStatus({
+        tone: "error",
+        text: "No recipient name was detected on this LinkedIn popup/chat."
+      });
+      return;
+    }
+
+    setRecipientName(extractedName);
+    setStatus({
+      tone: "success",
+      text: `Recipient detected: ${extractedName}`
+    });
+  }
+
   async function handleSelectJob(jobId: string): Promise<void> {
     const state = await setActiveJob(jobId);
     setExtensionState(state);
   }
 
-  async function handleFillMessage(templateId: TemplateId): Promise<void> {
+  async function handleCopyMessage(templateId: TemplateId): Promise<void> {
     if (!activeJob) {
       setStatus({
         tone: "error",
-        text: "Save or select a job before filling a message."
+        text: "Save or select a job before copying a message."
       });
       return;
     }
@@ -209,7 +229,7 @@ export function App() {
     if (!recipientName.trim()) {
       setStatus({
         tone: "error",
-        text: "Add the recipient name before filling the message."
+        text: "Add the recipient name before copying the message."
       });
       return;
     }
@@ -221,23 +241,17 @@ export function App() {
         templates[templateId],
         buildTemplateVariables(activeJob, recipientName.trim())
       );
-      const response = await sendTabMessage<FillMessageResponse>({
-        type: "FILL_MESSAGE",
-        payload: { message: finalMessage }
-      });
-
-      if (!response?.ok) {
-        throw new Error(response?.error || "Unable to access a LinkedIn message composer.");
-      }
+      await navigator.clipboard.writeText(finalMessage);
+      setPreviewTemplateId(templateId);
 
       setStatus({
         tone: "success",
-        text: "Message inserted into LinkedIn. Review it and click Send manually."
+        text: "Template copied. Paste it into the LinkedIn message box and send manually."
       });
     } catch (error) {
       setStatus({
         tone: "error",
-        text: error instanceof Error ? error.message : "Unable to fill the message."
+        text: error instanceof Error ? error.message : "Unable to copy the template."
       });
     } finally {
       setBusy(false);
@@ -250,8 +264,8 @@ export function App() {
         <p className="eyebrow">LinkedIn helper</p>
         <h1>Semi-auto message workflow</h1>
         <p className="hero-copy">
-          Save a job from LinkedIn, choose the active role, then fill an employee or HR
-          message without auto-sending.
+          Capture the job from LinkedIn, extract the recipient from the popup/chat, and
+          copy an employee or HR message for manual paste.
         </p>
         <div className={`status-banner ${status.tone}`}>{status.text}</div>
       </section>
@@ -307,7 +321,7 @@ export function App() {
             onClick={() => void handleUsePageJob()}
             disabled={busy}
           >
-            Load current page details
+            Get job details
           </button>
           <button
             type="button"
@@ -322,9 +336,6 @@ export function App() {
         <div className="context-chip-row">
           <span className="context-chip">
             Tab: {tabContext.page === "job" ? "job page" : tabContext.page === "message" ? "message" : "other"}
-          </span>
-          <span className="context-chip">
-            Composer: {tabContext.hasComposer ? "ready" : "not detected"}
           </span>
         </div>
 
@@ -386,15 +397,17 @@ export function App() {
         </label>
 
         <p className="helper-copy">
-          Placeholders: {`{{recipientName}}`} {`{{companyName}}`} {`{{jobTitle}}`} {`{{jobRole}}`} {`{{jobLink}}`}
+          Placeholders: {`{{recipientName}}`} {`{{name}}`} {`{{companyName}}`}{" "}
+          {`{{company_name}}`} {`{{jobTitle}}`} {`{{job_position}}`} {`{{jobRole}}`}{" "}
+          {`{{jobLink}}`} {`{{job_link}}`}
         </p>
       </section>
 
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <p className="section-label">Fill Message</p>
-            <h2>Insert a personalized LinkedIn message</h2>
+            <p className="section-label">Copy Message</p>
+            <h2>Copy a personalized LinkedIn message</h2>
           </div>
         </div>
 
@@ -403,9 +416,20 @@ export function App() {
           <input
             value={recipientName}
             onChange={(event) => setRecipientName(event.target.value)}
-            placeholder="Detected from the active LinkedIn chat"
+            placeholder="Extracted from the active LinkedIn popup/chat"
           />
         </label>
+
+        <div className="inline-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => void handleExtractRecipientName()}
+            disabled={busy}
+          >
+            Extract recipient name
+          </button>
+        </div>
 
         <div className="active-job-box">
           {activeJob ? (
@@ -422,18 +446,18 @@ export function App() {
           <button
             type="button"
             className="primary-button"
-            onClick={() => void handleFillMessage("employee")}
+            onClick={() => void handleCopyMessage("employee")}
             disabled={busy}
           >
-            Fill employee message
+            Copy employee template
           </button>
           <button
             type="button"
             className="secondary-button"
-            onClick={() => void handleFillMessage("hr")}
+            onClick={() => void handleCopyMessage("hr")}
             disabled={busy}
           >
-            Fill HR message
+            Copy HR template
           </button>
         </div>
 

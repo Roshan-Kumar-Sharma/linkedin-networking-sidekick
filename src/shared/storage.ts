@@ -1,4 +1,9 @@
-import { getDefaultTemplates, MAX_RECENT_JOBS, STORAGE_KEY } from "./constants";
+import {
+  getDefaultTemplates,
+  LEGACY_DEFAULT_TEMPLATE_BODIES,
+  MAX_RECENT_JOBS,
+  STORAGE_KEY
+} from "./constants";
 import type { ExtensionState, JobContext, JobDraft, MessageTemplate, TemplateId } from "./types";
 import { cleanLinkedInUrl, createJobId, trimToEmpty } from "./utils";
 
@@ -29,6 +34,15 @@ function normalizeTemplates(
   templates: Partial<Record<TemplateId, Partial<MessageTemplate>>> | undefined
 ): Record<TemplateId, MessageTemplate> {
   const defaults = getDefaultTemplates();
+  const employeeBody = templates?.employee?.body?.trim();
+  const hrBody = templates?.hr?.body?.trim();
+  const shouldResetEmployeeToDefault =
+    !employeeBody || employeeBody === LEGACY_DEFAULT_TEMPLATE_BODIES.employee;
+  const shouldResetHrToDefault = !hrBody || hrBody === LEGACY_DEFAULT_TEMPLATE_BODIES.hr;
+  const normalizedEmployeeBody = shouldResetEmployeeToDefault
+    ? defaults.employee.body
+    : employeeBody;
+  const normalizedHrBody = shouldResetHrToDefault ? defaults.hr.body : hrBody;
 
   return {
     employee: {
@@ -36,16 +50,20 @@ function normalizeTemplates(
       ...templates?.employee,
       id: "employee",
       label: templates?.employee?.label?.trim() || defaults.employee.label,
-      body: templates?.employee?.body?.trim() || defaults.employee.body,
-      updatedAt: templates?.employee?.updatedAt || defaults.employee.updatedAt
+      body: normalizedEmployeeBody,
+      updatedAt: shouldResetEmployeeToDefault
+        ? defaults.employee.updatedAt
+        : templates?.employee?.updatedAt || defaults.employee.updatedAt
     },
     hr: {
       ...defaults.hr,
       ...templates?.hr,
       id: "hr",
       label: templates?.hr?.label?.trim() || defaults.hr.label,
-      body: templates?.hr?.body?.trim() || defaults.hr.body,
-      updatedAt: templates?.hr?.updatedAt || defaults.hr.updatedAt
+      body: normalizedHrBody,
+      updatedAt: shouldResetHrToDefault
+        ? defaults.hr.updatedAt
+        : templates?.hr?.updatedAt || defaults.hr.updatedAt
     }
   };
 }
