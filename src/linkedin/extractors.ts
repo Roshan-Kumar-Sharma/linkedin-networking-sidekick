@@ -30,16 +30,74 @@ function normalizeRecipientName(rawValue: string): string {
 
 function firstVisibleText(documentRoot: Document | ShadowRoot, selectors: string[]): string {
   for (const selector of selectors) {
-    const candidate = documentRoot.querySelector<HTMLElement>(selector);
+    const candidates = Array.from(documentRoot.querySelectorAll<HTMLElement>(selector));
 
-    if (!candidate) {
-      continue;
+    for (const candidate of candidates) {
+      const value = dedupeWhitespace(candidate.innerText || candidate.textContent || "");
+
+      if (value) {
+        return value;
+      }
     }
+  }
 
-    const value = dedupeWhitespace(candidate.innerText || candidate.textContent || "");
+  return "";
+}
 
-    if (value) {
-      return value;
+function looksLikeRecipientName(value: string): boolean {
+  if (!value) {
+    return false;
+  }
+
+  if (value.length > 80) {
+    return false;
+  }
+
+  if (/^(active now|message|messaging|connect|follow)$/i.test(value)) {
+    return false;
+  }
+
+  if (/@/.test(value) || /\b(1st|2nd|3rd|degree connection)\b/i.test(value)) {
+    return false;
+  }
+
+  return true;
+}
+
+function extractRecipientNameFromProfileLinks(documentRoot: Document): string {
+  const profileLinkSelectors = [
+    ".msg-s-profile-card-one-to-one a.profile-card-one-to-one__profile-link",
+    ".msg-overlay-conversation-bubble-header a[href^='/in/']",
+    ".msg-overlay-conversation-bubble-header a[href*='linkedin.com/in/']",
+    ".artdeco-entity-lockup__title a.profile-card-one-to-one__profile-link",
+    ".artdeco-entity-lockup__title a[href^='/in/']",
+    ".artdeco-entity-lockup__title a[href*='linkedin.com/in/']",
+    "a.profile-card-one-to-one__profile-link[href^='/in/']",
+    "a.profile-card-one-to-one__profile-link[href*='linkedin.com/in/']",
+    "a[href^='/in/']",
+    "a[href*='linkedin.com/in/']"
+  ];
+
+  for (const selector of profileLinkSelectors) {
+    const anchors = Array.from(documentRoot.querySelectorAll<HTMLAnchorElement>(selector));
+
+    for (const anchor of anchors) {
+      const textCandidates = [
+        anchor.querySelector<HTMLElement>("span.truncate"),
+        anchor.querySelector<HTMLElement>("span.hoverable-link-text"),
+        anchor.querySelector<HTMLElement>("h2"),
+        anchor
+      ];
+
+      for (const candidate of textCandidates) {
+        const normalizedValue = normalizeRecipientName(
+          dedupeWhitespace(candidate?.innerText || candidate?.textContent || "")
+        );
+
+        if (looksLikeRecipientName(normalizedValue)) {
+          return normalizedValue;
+        }
+      }
     }
   }
 
@@ -227,9 +285,13 @@ export function extractRecipientName(documentRoot: Document): string {
     const value = firstVisibleText(documentRoot, [selector]);
 
     if (value && !/^messaging$/i.test(value)) {
-      return normalizeRecipientName(value);
+      const normalizedValue = normalizeRecipientName(value);
+
+      if (looksLikeRecipientName(normalizedValue)) {
+        return normalizedValue;
+      }
     }
   }
 
-  return "";
+  return extractRecipientNameFromProfileLinks(documentRoot);
 }

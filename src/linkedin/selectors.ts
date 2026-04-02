@@ -27,11 +27,13 @@ export const composerSelectors = [
 ];
 
 export const recipientNameSelectors = [
+  ".msg-s-profile-card-one-to-one .profile-card-one-to-one__profile-link .truncate",
   ".msg-overlay-conversation-bubble-header .hoverable-link-text",
   ".msg-overlay-bubble-header__title .hoverable-link-text",
   ".msg-overlay-bubble-header__title a span",
   ".artdeco-entity-lockup__title .profile-card-one-to-one__profile-link .truncate",
   ".artdeco-entity-lockup__title a .truncate",
+  ".artdeco-entity-lockup__title a h2",
   ".msg-thread__link-to-profile .hoverable-link-text span[aria-hidden='true']",
   ".msg-overlay-bubble-header__title .truncate",
   ".msg-overlay-bubble-header__title span[aria-hidden='true']",
