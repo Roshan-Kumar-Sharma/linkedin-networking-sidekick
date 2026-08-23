@@ -1,32 +1,78 @@
-import type { MessageTemplate, TemplateId } from "./types";
+import type { MessageTemplate, UserProfile } from "./types";
 
-export const STORAGE_KEY = "linkedinMessageHelperState";
-export const MAX_RECENT_JOBS = 20;
+export const STORAGE_KEY = "referralSidekickState";
+/** Storage key used by 0.1.x builds. Read once during migration, then removed. */
+export const LEGACY_STORAGE_KEY = "linkedinMessageHelperState";
 
-const now = () => new Date().toISOString();
+export const MAX_RECENT_JOBS = 50;
+export const MAX_TEMPLATES = 50;
+/** LinkedIn truncates the note attached to a connection request at 300 chars. */
+export const CONNECTION_NOTE_LIMIT = 300;
 
-export const LEGACY_DEFAULT_TEMPLATE_BODIES = {
-  employee:
-    "Hi {{recipientName}},\n\nI recently applied for the {{jobTitle}} role at {{companyName}}.\nJob link: {{jobLink}}\n\nI came across your profile and wanted to reach out. If you feel my background could be a fit, I would really appreciate a referral.\n\nThank you for your time.",
-  hr:
-    "Hi {{recipientName}},\n\nI recently applied for the {{jobTitle}} role at {{companyName}}.\nJob link: {{jobLink}}\n\nI’m very interested in this opportunity and would be grateful if you could take a quick look at my profile or resume for this role.\n\nThank you for your time."
-} as const;
-
-export function getDefaultTemplates(): Record<TemplateId, MessageTemplate> {
+export function createEmptyProfile(): UserProfile {
   return {
-    employee: {
-      id: "employee",
-      label: "Employee referral",
-      body:
-        "Hello {{name}},\nI hope you’re doing well! I’m reaching out because I’m applying for the {{job_position}} role at {{company_name}} and would greatly appreciate your referral if you feel it’s a good fit.\n\nMy 4+ years of experience in MERN stack might align closely with the role’s requirements. I’ve attached my resume for your reference.\n\nThank you for considering this request. I truly value your support!\n\nJob Link: {{job_link}}\nResume Link: https://drive.google.com/file/d/1ab56V3zTAU08QL4U6BBqv_ghMATukErI/view?usp=sharing\nIntroduction Video Link: https://drive.google.com/file/d/1sx5Mt3hmazOsb8sDAJBGJRHpD_fItK57/view?usp=sharing\n\nBest regards,\nRoshan Kumar Sharma\n+91 9681021746\nhttps://www.linkedin.com/in/roshan-kumar-sharma/",
-      updatedAt: now()
-    },
-    hr: {
-      id: "hr",
-      label: "HR interview / resume review",
-      body:
-        "Hello {{name}},\nI hope you’re doing well! I am writing to express my keen interest in the {{job_position}} role at {{company_name}}.\n\nWith 4+ years of hands-on experience as a backend developer, specializing in the MERN tech stack, I am excited by the opportunity to contribute my skills in your company.\n\nThank you for considering my application. Should you require any further information or details, please feel free to reach out to me.\n\nJob Link: {{job_link}}\nResume Link: https://drive.google.com/file/d/1ab56V3zTAU08QL4U6BBqv_ghMATukErI/view?usp=sharing\nIntroduction Video Link: https://drive.google.com/file/d/1sx5Mt3hmazOsb8sDAJBGJRHpD_fItK57/view?usp=sharing\n\nBest regards,\nRoshan Kumar Sharma\n+91 9681021746\nhttps://www.linkedin.com/in/roshan-kumar-sharma/",
-      updatedAt: now()
-    }
+    fullName: "",
+    headline: "",
+    yearsOfExperience: "",
+    primarySkills: "",
+    email: "",
+    phone: "",
+    linkedInUrl: "",
+    resumeUrl: "",
+    portfolioUrl: "",
+    githubUrl: "",
+    introVideoUrl: "",
+    customFields: []
   };
 }
+
+interface StarterTemplate {
+  id: string;
+  label: string;
+  category: MessageTemplate["category"];
+  body: string;
+}
+
+/**
+ * Shipped starter templates. These are written against profile placeholders so
+ * that a fresh install produces a usable message as soon as the user fills in
+ * the Profile tab — no personal data is hard-coded here.
+ */
+export const STARTER_TEMPLATES: StarterTemplate[] = [
+  {
+    id: "starter-connection-note",
+    label: "Connection request note",
+    category: "connection-note",
+    body:
+      "Hi {{recipientFirstName}}, I just applied for the {{jobTitle}} role at {{companyName}} and would love to connect with someone on the team. I'm {{myHeadline}} with {{myYearsOfExperience}} years of experience. Thanks for considering! — {{myName}}"
+  },
+  {
+    id: "starter-referral",
+    label: "Referral request (employee)",
+    category: "referral",
+    body:
+      "Hi {{recipientFirstName}},\n\nThanks for connecting! I recently applied for the {{jobTitle}} role at {{companyName}} and I'm reaching out to ask whether you'd be open to referring me.\n\nA bit about me: I'm {{myHeadline}} with {{myYearsOfExperience}} years of experience across {{mySkills}}, which lines up closely with what the role is asking for.\n\nJob link: {{jobLink}}\nResume: {{myResume}}\n\nCompletely understand if you'd rather not — either way, thanks for reading.\n\nBest,\n{{myName}}\n{{myLinkedIn}}"
+  },
+  {
+    id: "starter-hr",
+    label: "Recruiter / HR outreach",
+    category: "hr",
+    body:
+      "Hi {{recipientFirstName}},\n\nI recently applied for the {{jobTitle}} role at {{companyName}} and wanted to flag my application in case it's useful.\n\nI'm {{myHeadline}} with {{myYearsOfExperience}} years of experience in {{mySkills}}. I'd welcome the chance to talk through how that maps to what the team needs.\n\nJob link: {{jobLink}}\nResume: {{myResume}}\n\nHappy to share anything else that would help.\n\nBest,\n{{myName}}\n{{myEmail}}"
+  },
+  {
+    id: "starter-follow-up",
+    label: "Follow-up (no reply yet)",
+    category: "follow-up",
+    body:
+      "Hi {{recipientFirstName}},\n\nJust floating this back up in case it got buried — I applied for the {{jobTitle}} role at {{companyName}} and would still really value your perspective on it.\n\nNo pressure at all if now isn't a good time.\n\nThanks,\n{{myName}}"
+  }
+];
+
+export const CATEGORY_LABELS: Record<MessageTemplate["category"], string> = {
+  referral: "Referral",
+  hr: "Recruiter / HR",
+  "connection-note": "Connection note",
+  "follow-up": "Follow-up",
+  custom: "Custom"
+};

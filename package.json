@@ -1,13 +1,19 @@
 {
-  "name": "linkedin-connection-extension",
-  "version": "0.1.0",
+  "name": "referral-sidekick",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local-only Chrome extension to capture LinkedIn job details and fill personalized messages from templates.",
+  "description": "Chrome extension that turns your saved LinkedIn jobs and message templates into ready-to-paste referral and recruiter outreach.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --dev",
+    "watch": "node scripts/build.mjs --dev --watch",
     "clean": "node scripts/build.mjs --clean",
-    "typecheck": "tsc --noEmit"
+    "icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "node scripts/package.mjs",
+    "verify": "npm run typecheck && npm run test && npm run build",
+    "test": "node scripts/test.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -15,6 +21,7 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.0.289",
+    "@types/node": "^22.20.1",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "esbuild": "^0.25.0",

@@ -2,6 +2,7 @@ import {
   companyNameSelectors,
   composerSelectors,
   jobTitleSelectors,
+  profileNameSelectors,
   recipientNameSelectors
 } from "./selectors";
 import type { JobDraft } from "../shared/types";
@@ -294,4 +295,28 @@ export function extractRecipientName(documentRoot: Document): string {
   }
 
   return extractRecipientNameFromProfileLinks(documentRoot);
+}
+
+export function isProfilePage(pathname: string): boolean {
+  return pathname.startsWith("/in/");
+}
+
+/**
+ * Reads the member name from a profile page. Falls back to the og:title meta
+ * tag, which LinkedIn keeps populated even while the profile header is still
+ * rendering.
+ */
+export function extractProfileName(documentRoot: Document): string {
+  const headingValue = normalizeRecipientName(firstVisibleText(documentRoot, profileNameSelectors));
+
+  if (looksLikeRecipientName(headingValue)) {
+    return headingValue;
+  }
+
+  const metaTitle = getMetaContent(documentRoot, "meta[property='og:title']");
+  const metaValue = normalizeRecipientName(
+    metaTitle.replace(/\s*\|\s*LinkedIn.*$/i, "").replace(/\s*-\s*LinkedIn.*$/i, "")
+  );
+
+  return looksLikeRecipientName(metaValue) ? metaValue : "";
 }

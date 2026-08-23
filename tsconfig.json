@@ -11,16 +11,20 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
-    "allowJs": false,
+    "allowJs": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "types": [
-      "chrome"
-    ]
+      "chrome",
+      "node"
+    ],
+    "checkJs": false
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx"
+    "src/**/*.tsx",
+    "tests/**/*.ts",
+    "scripts/**/*.mjs"
   ]
 }

@@ -1,10 +1,9 @@
-import type { FillMessagePayload, JobDraft, TabContext } from "./types";
+import type { JobDraft, TabContext } from "./types";
 
 export type ExtensionMessage =
   | { type: "PING_CONTEXT" }
   | { type: "GET_JOB_DRAFT" }
-  | { type: "GET_RECIPIENT_NAME" }
-  | { type: "FILL_MESSAGE"; payload: FillMessagePayload };
+  | { type: "GET_RECIPIENT_NAME" };
 
 export interface ContextResponse {
   ok: boolean;
@@ -19,9 +18,4 @@ export interface JobDraftResponse {
 export interface RecipientResponse {
   ok: boolean;
   recipientName: string;
-}
-
-export interface FillMessageResponse {
-  ok: boolean;
-  error?: string;
 }

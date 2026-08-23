@@ -41,3 +41,15 @@ export const recipientNameSelectors = [
   ".msg-title-bar__title-text",
   ".artdeco-entity-lockup__title span[aria-hidden='true']"
 ];
+
+/**
+ * Name shown on a member profile page (linkedin.com/in/...). Useful because the
+ * company -> People -> profile detour is where most outreach actually starts.
+ */
+export const profileNameSelectors = [
+  "main .artdeco-hoverable-trigger h1",
+  ".pv-text-details__left-panel h1",
+  ".ph5 .mt2 h1",
+  "main section h1",
+  "main h1"
+];
