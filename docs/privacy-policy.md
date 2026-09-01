@@ -1,6 +1,6 @@
 # Privacy Policy — Referral Sidekick for LinkedIn
 
-**Last updated: 1 September 2026**
+**Last updated: 2 September 2026**
 **Applies to: extension version 1.x**
 
 > Publish this document at a stable public URL and enter that URL in the Chrome Web Store
@@ -43,8 +43,12 @@ being explicit about how that is handled:
   from their profile.
 - It never leaves your device, exactly like everything else here.
 - You can delete any entry, or clear the whole log, from the Outreach tab.
-- Stages are set by you. The extension does not watch LinkedIn to detect whether someone
-  accepted your request or replied to you.
+- Most stages are set by you. The one exception: if you open your own connections page, the
+  extension will move people you had recorded as *invited* to *accepted* when it sees them
+  in that list. It reads the page only while you are looking at it, it never opens or
+  refreshes anything on its own, and only people already in your log are matched — nobody
+  is added to it from that page. You can switch this off from the Outreach tab.
+- Nothing detects whether someone replied to you. That stage is always yours to set.
 
 ## What is read from LinkedIn
 
@@ -54,6 +58,9 @@ When you click the extension icon on a LinkedIn page, or press **Capture this pa
 - On a job posting: the job title, company name, and the page URL.
 - On a member profile or in a conversation: that person's displayed name and the URL of
   their profile.
+- On your own network pages (your connections list, your sent invitations), while you are
+  viewing them: the names and profile links shown on screen, used only to check whether
+  anyone you already recorded contacting has since accepted your request.
 
 This information is used to fill in your template. It is written to your device only if you
 save the job. It is never transmitted.

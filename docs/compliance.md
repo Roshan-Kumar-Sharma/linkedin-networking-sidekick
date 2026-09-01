@@ -29,10 +29,28 @@ Waalaxy, which drive the LinkedIn UI on the user's behalf and produce request pa
 LinkedIn's detection systems classify as non-human. Those tools get accounts restricted.
 This one cannot, because it generates no requests at all.
 
-### Where the roadmap gets risky
+### Acceptance detection, as shipped in 1.2.0
 
-[roadmap.md](roadmap.md) proposes detecting which connection requests were accepted. There
-is a safe way and an unsafe way:
+The feature the roadmap flagged as risky is now built. It took the acceptable row of the
+table below, and nothing else:
+
+- The only page load the extension ever causes is `chrome.tabs.create({ active: true })`
+  when the user presses a button. Visible, foreground, one page, on demand.
+- The content script on `/mynetwork/*` reads what LinkedIn has already rendered. It issues
+  no requests, clicks nothing, and scrolls nothing — the user scrolls, the observer notices.
+- There is no alarm, no `setInterval` that touches LinkedIn, and no background refresh. The
+  observer's only timers are a 900 ms debounce and a 5-minute stop.
+- It reads the user's **own** connections and sent invitations. It does not read anyone
+  else's network, and does not touch a company's People tab.
+- A toggle turns the whole path off, and with it off nothing reported is acted on.
+
+The people it reads are the user's own connections — but only those already in the outreach
+log are matched, and nobody new is ever added to it from a snapshot. A snapshot cannot grow
+the log; it can only move someone already in it from `invited` to `accepted`.
+
+### Where the roadmap got risky
+
+There is a safe way to do this and an unsafe way:
 
 | Approach | Verdict |
 |---|---|

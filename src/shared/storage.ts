@@ -14,8 +14,12 @@ import type {
   JobContext,
   JobDraft,
   MessageTemplate,
+  NetworkSnapshot,
+  NetworkSyncResult,
+  NetworkSyncState,
   OutreachRecord,
   OutreachStage,
+  Settings,
   TemplateCategory,
   UserProfile
 } from "./types";
@@ -58,6 +62,14 @@ function buildStarterTemplates(): MessageTemplate[] {
   }));
 }
 
+function createDefaultSettings(): Settings {
+  return { detectAcceptances: true };
+}
+
+function createDefaultNetworkSync(): NetworkSyncState {
+  return { lastConnectionsSyncAt: null, lastInvitationsSyncAt: null, lastResult: null };
+}
+
 export function createInitialState(): ExtensionState {
   const templates = buildStarterTemplates();
 
@@ -69,6 +81,8 @@ export function createInitialState(): ExtensionState {
     templates,
     activeTemplateId: templates[0]?.id ?? null,
     outreach: [],
+    settings: createDefaultSettings(),
+    networkSync: createDefaultNetworkSync(),
     onboardingCompletedAt: null
   };
 }
@@ -210,6 +224,8 @@ function normalizeOutreachRecord(
     repliedAt: trimToEmpty(raw?.repliedAt) || null,
     lastTouchedAt: timestamp,
     touchCount,
+    invitePendingSeenAt: trimToEmpty(raw?.invitePendingSeenAt) || null,
+    acceptedAutomatically: raw?.acceptedAutomatically === true,
     notes: trimToEmpty(raw?.notes)
   };
 }
@@ -257,6 +273,14 @@ function normalizeState(raw: Partial<ExtensionState> | undefined): ExtensionStat
     templates,
     activeTemplateId,
     outreach: normalizeOutreach(raw?.outreach),
+    settings: {
+      detectAcceptances: raw?.settings?.detectAcceptances !== false
+    },
+    networkSync: {
+      lastConnectionsSyncAt: trimToEmpty(raw?.networkSync?.lastConnectionsSyncAt) || null,
+      lastInvitationsSyncAt: trimToEmpty(raw?.networkSync?.lastInvitationsSyncAt) || null,
+      lastResult: raw?.networkSync?.lastResult ?? null
+    },
     onboardingCompletedAt: trimToEmpty(raw?.onboardingCompletedAt) || null
   };
 }
@@ -297,6 +321,8 @@ function migrateLegacyState(legacy: LegacyState): ExtensionState {
     templates: templates.length ? templates : buildStarterTemplates(),
     activeTemplateId: null,
     outreach: [],
+    settings: createDefaultSettings(),
+    networkSync: createDefaultNetworkSync(),
     onboardingCompletedAt: null
   });
 }
@@ -619,6 +645,8 @@ export async function logOutreach(input: OutreachInput): Promise<ExtensionState>
     repliedAt: null,
     lastTouchedAt: timestamp,
     touchCount: 1,
+    invitePendingSeenAt: null,
+    acceptedAutomatically: false,
     notes: ""
   };
 
@@ -680,6 +708,109 @@ export async function deleteOutreachRecord(recordId: string): Promise<ExtensionS
 export async function clearOutreach(): Promise<ExtensionState> {
   const state = await getState();
   return writeState({ ...state, outreach: [] });
+}
+
+
+export async function setDetectAcceptances(enabled: boolean): Promise<ExtensionState> {
+  const state = await getState();
+  return writeState({ ...state, settings: { ...state.settings, detectAcceptances: enabled } });
+}
+
+/**
+ * Folds a network page snapshot into the outreach log.
+ *
+ * The one rule that governs this function: **conclusions are only ever drawn
+ * from a person being present in a snapshot, never from being absent.** Both
+ * LinkedIn network pages paginate, so a snapshot is a partial view — treating
+ * absence as meaningful would mark most of the log withdrawn on every sync.
+ *
+ * Present in connections + logged as `invited`  -> accepted.
+ * Present in sent invitations                   -> still pending, timestamp only.
+ */
+export async function reconcileNetworkSnapshot(
+  snapshot: NetworkSnapshot
+): Promise<ExtensionState> {
+  const state = await getState();
+
+  if (!state.settings.detectAcceptances) {
+    return state;
+  }
+
+  const timestamp = snapshot.capturedAt || nowIso();
+  const seen = new Map<string, string>();
+
+  for (const person of snapshot.people) {
+    const profileUrl = canonicalProfileUrl(person.profileUrl);
+
+    if (profileUrl) {
+      seen.set(profileUrl, dedupeWhitespace(person.name));
+    }
+  }
+
+  const newlyAccepted: string[] = [];
+  let matched = 0;
+
+  const outreach = state.outreach.map((record) => {
+    if (!record.profileUrl || !seen.has(record.profileUrl)) {
+      return record;
+    }
+
+    matched += 1;
+
+    if (snapshot.kind === "sent-invitations") {
+      return { ...record, invitePendingSeenAt: timestamp };
+    }
+
+    // Appearing in the connections list is proof the invitation was accepted.
+    // Anything further along the funnel already implies acceptance, so only
+    // `invited` moves.
+    if (record.stage !== "invited") {
+      return record;
+    }
+
+    newlyAccepted.push(record.personName);
+
+    return {
+      ...record,
+      stage: "accepted" as OutreachStage,
+      acceptedAt: record.acceptedAt ?? timestamp,
+      acceptedAutomatically: true,
+      lastTouchedAt: timestamp
+    };
+  });
+
+  const result: NetworkSyncResult = {
+    at: timestamp,
+    kind: snapshot.kind,
+    seen: seen.size,
+    matched,
+    newlyAccepted
+  };
+
+  return writeState({
+    ...state,
+    outreach,
+    networkSync: {
+      ...state.networkSync,
+      lastConnectionsSyncAt:
+        snapshot.kind === "connections" ? timestamp : state.networkSync.lastConnectionsSyncAt,
+      lastInvitationsSyncAt:
+        snapshot.kind === "sent-invitations"
+          ? timestamp
+          : state.networkSync.lastInvitationsSyncAt,
+      lastResult: result
+    }
+  });
+}
+
+/** People who accepted but have not been messaged — what the badge counts. */
+export function countReadyToMessage(state: ExtensionState): number {
+  return state.outreach.filter((record) => record.stage === "accepted").length;
+}
+
+export async function dismissSyncResult(): Promise<ExtensionState> {
+  const state = await getState();
+  return writeState({ ...state, networkSync: { ...state.networkSync, lastResult: null } });
 }
 
 export function buildBackup(state: ExtensionState): BackupPayload {

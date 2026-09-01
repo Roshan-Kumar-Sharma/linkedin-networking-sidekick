@@ -4,6 +4,53 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] — 2026-09-02
+
+Acceptance detection — roadmap phase 2.2. The log from 1.1.0 knew who you had invited but
+not who had said yes, so you still had to reconcile it against LinkedIn by hand.
+
+### Added
+- **Acceptance detection.** Open your own connections page from the Outreach tab and anyone
+  you had recorded as *invited* who now appears there moves to *Accepted*, tagged so you can
+  tell it apart from a stage you set yourself.
+- **Toolbar badge** counting people who accepted and have not been messaged. It needs no
+  clearing — messaging someone moves them past *accepted*, so the count falls on its own.
+- **Sync panel** in the Outreach tab: buttons that open your connections or sent
+  invitations, the result of the last check, when it last ran, and a toggle to switch the
+  whole thing off.
+- `network-content.js`, a content script on `/mynetwork/*` that observes the rendered list
+  and reports it. A MutationObserver picks up rows as you scroll, sends only people not
+  already reported for that page view, and stops after five minutes.
+- 12 tests covering reconciliation, the toggle, idempotency, and the upgrade.
+
+### Changed
+- **Storage schema v4.** Additive: `settings`, `networkSync`, and two fields per outreach
+  record. A 1.1.x install upgrades on the next popup open with the log intact.
+- The service worker now also reconciles snapshots and maintains the badge; the popup is
+  usually closed when a snapshot arrives, so it cannot own this.
+- Privacy policy, compliance notes, and the host-permission justification updated to
+  describe reading the user's own network pages.
+
+### Design note — absence proves nothing
+
+The original 2.2 design inferred that an invitation was withdrawn when the person
+disappeared from the sent-invitations list. That was dropped during implementation: both
+network pages paginate, so scraping 20 rows of 200 pending invitations would mark the other
+180 withdrawn. Reconciliation now draws conclusions **only** from a person being present in
+a snapshot. Someone missing from a page means nothing was learned about them.
+
+Two related limits, both deliberate: a record with no profile URL is never auto-advanced
+(name matching is good enough to warn a human, not to silently rewrite a stage), and a
+snapshot can never add someone to the log — only move someone already in it.
+
+### Compliance
+
+No new permissions. `chrome.tabs.create()` needs none, so `tabs` is still absent and the
+extension still shows no "read your browsing history" warning. The only page load it ever
+causes is a visible foreground tab opened because the user pressed a button. There is no
+alarm, no background refresh, and no request to LinkedIn — the observe-never-act rule in
+docs/compliance.md is intact.
+
 ## [1.1.0] — 2026-09-01
 
 The outreach log — roadmap phase 2.1. Version 1.0 wrote you a good message and then forgot

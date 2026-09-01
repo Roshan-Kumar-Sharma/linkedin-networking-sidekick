@@ -26,7 +26,8 @@ const buildOptions = {
     background: path.join(rootDir, "src/background.ts"),
     popup: path.join(rootDir, "src/popup/index.tsx"),
     "job-content": path.join(rootDir, "src/content/job-content.ts"),
-    "message-content": path.join(rootDir, "src/content/message-content.ts")
+    "message-content": path.join(rootDir, "src/content/message-content.ts"),
+    "network-content": path.join(rootDir, "src/content/network-content.ts")
   },
   outdir: distDir,
   bundle: true,

@@ -78,3 +78,12 @@ export function downloadJson(fileName: string, data: unknown): void {
 
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Opens a LinkedIn page in a normal, visible, foreground tab. This is the only
+ * way the extension ever causes a LinkedIn page to load, and it happens because
+ * the user pressed a button — never on a schedule, and never in the background.
+ */
+export async function openLinkedInPage(path: string): Promise<void> {
+  await chrome.tabs.create({ url: `${LINKEDIN_ORIGIN}${path}`, active: true });
+}

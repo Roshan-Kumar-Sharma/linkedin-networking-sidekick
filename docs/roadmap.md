@@ -11,6 +11,11 @@ dark mode.
 The outreach log. Copying a message records who it was for; the Outreach tab groups people
 by stage and Compose warns when you are about to contact someone twice.
 
+## Shipped — 1.2.0 (phase 2.2)
+
+Acceptance detection. Visiting your own connections page moves anyone you invited who now
+appears there to *Accepted*, and the toolbar badge counts who is ready to be messaged.
+
 ---
 
 ## Phase 2 — the outreach log
@@ -65,44 +70,62 @@ and it validates the data model before any scraping is written.
 `message-content.ts` alongside the name, and canonicalised so the same person reached from
 three different places collapses to one record.
 
-### 2.2 — Detect who accepted
+### 2.2 — Detect who accepted — **shipped in 1.2.0**
 
-Once the log exists, fill it in automatically.
+**Mechanism as built.** A content script on `https://www.linkedin.com/mynetwork/*` reads
+the list rendered on the page the user is looking at and posts it to the service worker,
+which reconciles it against the outreach log. A MutationObserver picks up rows as the user
+scrolls, reporting only people it has not already sent for that page view, and stops
+watching after five minutes so a tab left open all day is not re-reading forever.
 
-**Mechanism.** While the user is viewing `/mynetwork/invite-connect/connections/` or
-`/mynetwork/invitation-manager/sent/`, a content script reads the visible list and stores
-a snapshot of profile URLs. Diffing snapshots gives you acceptances: someone who was in
-*sent invitations* and now appears in *connections* accepted. Someone who left sent
-invitations without appearing in connections withdrew or expired.
+Two buttons in the Outreach tab open the connections page or the sent-invitations page in a
+**visible foreground tab**. That is the only way this extension ever causes a LinkedIn page
+to load, and it happens because the user pressed a button.
 
-**A "Check for acceptances" button** opens the connections page in a visible tab. The user
-sees it happen. The page loads once, because they asked.
+**One rule governs reconciliation: conclusions are drawn only from a person being
+*present* in a snapshot, never from being absent.**
 
-**What this must never become:** a background alarm that opens LinkedIn on a timer. That
-crosses from observation into automated access and puts the user's account at risk. See
-[the constraint](#the-constraint-that-shapes-phase-2) below.
+This is a correction to the original design above, which proposed inferring withdrawal from
+someone disappearing off the sent-invitations list. Both pages paginate. Scrape 20 rows of
+200 pending invitations and the other 180 look "withdrawn" — an inference that would be
+wrong far more often than right, on data the user is trusting. So:
 
-**Known limits, to be honest about in the UI:**
-- Only detects acceptances since the first snapshot — no history on install.
-- Requires the user to visit the page; nothing happens if they never click.
-- LinkedIn paginates connections; a first sync on a large network needs scrolling.
-- Cannot distinguish a withdrawn invitation from an expired one.
+| Signal | Conclusion |
+|---|---|
+| In connections, logged as `invited` | Accepted. Unambiguous. |
+| In connections, already past `invited` | Nothing — acceptance is already implied. |
+| In sent invitations | Still pending. Timestamp only, no stage change. |
+| **Not in the snapshot** | **Nothing at all.** |
+
+Also deliberate: a record with no profile URL is never auto-advanced. Name matching is good
+enough to warn a human about a possible duplicate; it is not good enough to silently rewrite
+a stage.
+
+**Honest limits, stated in the UI:**
+- Only detects acceptances for people already in the log, and only from the point the user
+  first checks. No history on install.
+- Nothing happens unless the user opens the page. There is no background check, by design.
+- The connections list paginates, so a large network needs scrolling. LinkedIn sorts it
+  newest-first, which happens to put recent acceptances on the first screen.
+- Withdrawn and expired invitations are indistinguishable, and are therefore not reported
+  at all.
 
 ### 2.3 — The follow-up queue
 
 With stages and timestamps, the useful question answers itself: **who accepted and has not
 been messaged yet?**
 
-1.1.0 already answers it in the crudest possible way — a banner counting people in the
-`accepted` group, and a stale marker on anything sitting in `messaged` for a week. What is
-still missing is everything that makes it actionable:
+1.2.0 answers it in the crudest possible way — a banner counting people in the `accepted`
+group, a toolbar badge with the same number, and a stale marker on anything sitting in
+`messaged` for a week. What is still missing is everything that makes it actionable:
 
 - **Ready to message** — accepted, never messaged. The highest-value list in the product.
 - **Awaiting reply** — messaged N days ago, no reply. Feeds a follow-up template.
 - **Cooling off** — no activity in 14 days.
 
 Chrome notifications for "3 people accepted, ready to message" (requires the
-`notifications` permission — justify it in the listing).
+`notifications` permission — justify it in the listing). The toolbar badge shipped in 1.2.0
+covers the cheap half of this without any new permission.
 
 Reply detection is *not* proposed. It would mean reading conversation contents, which is a
 significant expansion of what the extension reads and a much harder disclosure. The user

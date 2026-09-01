@@ -90,7 +90,7 @@ For version 1.0 the answers are simple, because the extension has no backend:
 | `storage` | Saves the user's message templates, profile details, captured job list, and their own record of who they have contacted, on their own device. No data leaves the browser. |
 | `activeTab` | Reads the currently open LinkedIn tab, only when the user clicks the extension icon, to detect the job posting or the name of the person they are viewing. |
 | `scripting` | Injects the content script into a LinkedIn tab that was already open before the extension was installed or reloaded, so the user does not have to reload the page. |
-| `host_permissions` (`https://www.linkedin.com/*`) | The extension only functions on LinkedIn job pages, member profiles, and conversations, where it reads the job title, company name, and recipient name shown on screen. |
+| `host_permissions` (`https://www.linkedin.com/*`) | The extension only functions on LinkedIn job pages, member profiles, conversations, and the user's own network pages, where it reads the job title, company name, and names shown on screen to fill in templates and to update the user's own record of who they have contacted. |
 
 **Data usage disclosures** — tick **nothing**. The extension collects no data as the store
 defines it: nothing is transmitted anywhere. The outreach log stores third-party names, but

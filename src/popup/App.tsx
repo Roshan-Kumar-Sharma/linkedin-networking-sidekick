@@ -5,7 +5,12 @@ import { Onboarding } from "./components/Onboarding";
 import { OutreachTab } from "./components/OutreachTab";
 import { ProfileTab } from "./components/ProfileTab";
 import { TemplatesTab } from "./components/TemplatesTab";
-import { copyToClipboard, downloadJson, sendTabMessage } from "./chrome-bridge";
+import {
+  copyToClipboard,
+  downloadJson,
+  openLinkedInPage,
+  sendTabMessage
+} from "./chrome-bridge";
 import type { ContextResponse, JobDraftResponse, RecipientResponse } from "../shared/messages";
 import {
   buildBackup,
@@ -16,6 +21,7 @@ import {
   deleteJob,
   deleteOutreachRecord,
   deleteTemplate,
+  dismissSyncResult,
   duplicateTemplate,
   ensureInitialized,
   getActiveJob,
@@ -27,6 +33,7 @@ import {
   saveProfile,
   setActiveJob,
   setActiveTemplate,
+  setDetectAcceptances,
   setOutreachStage,
   updateOutreachNotes,
   updateTemplate
@@ -319,6 +326,14 @@ export function App() {
           onSaveNotes={(recordId, notes) => void run(() => updateOutreachNotes(recordId, notes))}
           onDelete={(recordId) => void run(() => deleteOutreachRecord(recordId), "Removed.")}
           onClear={() => void run(() => clearOutreach(), "Outreach log cleared.")}
+          onOpenConnections={() =>
+            void openLinkedInPage("mynetwork/invite-connect/connections/")
+          }
+          onOpenSentInvitations={() =>
+            void openLinkedInPage("mynetwork/invitation-manager/sent/")
+          }
+          onToggleDetect={(enabled) => void run(() => setDetectAcceptances(enabled))}
+          onDismissSyncResult={() => void run(() => dismissSyncResult())}
           busy={busy}
         />
       ) : null}

@@ -13,7 +13,7 @@ test("a fresh install seeds starter templates and no personal data", async () =>
   const { ensureInitialized } = await import("../src/shared/storage");
   const state = await ensureInitialized();
 
-  assert.equal(state.schemaVersion, 3);
+  assert.equal(state.schemaVersion, 4);
   assert.equal(state.profile.fullName, "");
   assert.equal(state.jobs.length, 0);
   assert.ok(state.templates.length >= 4);
@@ -238,7 +238,7 @@ test("a v2 install gains an empty outreach log without losing anything", async (
   const { ensureInitialized } = await import("../src/shared/storage");
   const state = await ensureInitialized();
 
-  assert.equal(state.schemaVersion, 3);
+  assert.equal(state.schemaVersion, 4);
   assert.deepEqual(state.outreach, []);
   assert.equal(state.profile.fullName, "Ada Lovelace");
   assert.equal(state.templates.length, 1);

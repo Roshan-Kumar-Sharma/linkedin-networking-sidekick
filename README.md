@@ -33,6 +33,7 @@ messaged.
 | **Fills your templates** | Your own wording, with `{{recipientFirstName}}`, `{{companyName}}`, `{{jobTitle}}` and your own details substituted in. |
 | **Warns before you paste** | Flags blank placeholders, misspelled ones, and connection notes over LinkedIn's 300-character limit. |
 | **Remembers who you contacted** | Every copied message is logged. Move people through invited → accepted → messaged → replied, and see at a glance who accepted but hasn't been messaged yet. |
+| **Notices who accepted** | Open your own connections page and anyone you invited who now appears there moves to Accepted. The toolbar badge counts who's ready to message. Nothing runs in the background. |
 | **Stays yours** | Everything lives in `chrome.storage.local`. Export a JSON backup any time. |
 
 ## Install from source
@@ -77,5 +78,5 @@ Everything else lives in [`docs/`](docs/README.md):
 
 ## Status
 
-Version 1.1.0 — feature-complete for the Chrome Web Store. See the
+Version 1.2.0 — feature-complete for the Chrome Web Store. See the
 [roadmap](docs/roadmap.md) for what comes next.

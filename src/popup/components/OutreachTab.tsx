@@ -8,6 +8,10 @@ interface OutreachTabProps {
   onSaveNotes: (recordId: string, notes: string) => void;
   onDelete: (recordId: string) => void;
   onClear: () => void;
+  onOpenConnections: () => void;
+  onOpenSentInvitations: () => void;
+  onToggleDetect: (enabled: boolean) => void;
+  onDismissSyncResult: () => void;
   busy: boolean;
 }
 
@@ -79,6 +83,9 @@ function OutreachRow({
             {formatAge(record.lastTouchedAt)}
             {record.touchCount > 1 ? ` · ${record.touchCount}×` : ""}
           </span>
+          {record.acceptedAutomatically && record.stage === "accepted" ? (
+            <span className="outreach-flag">accepted your invite</span>
+          ) : null}
         </button>
       </div>
 
@@ -156,12 +163,109 @@ function OutreachRow({
   );
 }
 
+/**
+ * The sync panel. Both buttons just open a LinkedIn page in a visible tab — the
+ * content script reads whatever the user then sees. Nothing is fetched, and
+ * nothing runs on a timer.
+ */
+function SyncPanel({
+  state,
+  onOpenConnections,
+  onOpenSentInvitations,
+  onToggleDetect,
+  onDismissSyncResult,
+  busy
+}: Pick<
+  OutreachTabProps,
+  | "state"
+  | "onOpenConnections"
+  | "onOpenSentInvitations"
+  | "onToggleDetect"
+  | "onDismissSyncResult"
+  | "busy"
+>) {
+  const { lastResult, lastConnectionsSyncAt } = state.networkSync;
+  const detecting = state.settings.detectAcceptances;
+
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <h2>Check for acceptances</h2>
+        {lastConnectionsSyncAt ? (
+          <span className="char-count">Last checked {formatAge(lastConnectionsSyncAt)}</span>
+        ) : null}
+      </div>
+
+      {lastResult ? (
+        <div className={`notice ${lastResult.newlyAccepted.length ? "success-notice" : ""}`}>
+          {lastResult.newlyAccepted.length ? (
+            <>
+              <strong>
+                {lastResult.newlyAccepted.length} moved to Accepted:
+              </strong>{" "}
+              {lastResult.newlyAccepted.join(", ")}.
+            </>
+          ) : (
+            <>
+              Read {lastResult.seen} {lastResult.seen === 1 ? "person" : "people"},{" "}
+              {lastResult.matched} already in your log. Nothing new.
+            </>
+          )}
+          <button type="button" className="link-button" onClick={onDismissSyncResult}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      <div className="inline-actions">
+        <button
+          type="button"
+          className="primary-button"
+          onClick={onOpenConnections}
+          disabled={busy || !detecting}
+        >
+          Open my connections
+        </button>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={onOpenSentInvitations}
+          disabled={busy || !detecting}
+        >
+          Open sent invitations
+        </button>
+      </div>
+
+      <p className="fine-print">
+        These open the page in a normal tab. While you look at it, anyone you invited who now
+        appears in your connections is moved to <strong>Accepted</strong>. Scroll to read
+        further down the list. Nothing is checked in the background, and nobody is ever
+        marked withdrawn for not showing up.
+      </p>
+
+      <label className="toggle-row">
+        <input
+          type="checkbox"
+          checked={detecting}
+          onChange={(event) => onToggleDetect(event.target.checked)}
+          disabled={busy}
+        />
+        <span>Update the log when I visit my network pages</span>
+      </label>
+    </section>
+  );
+}
+
 export function OutreachTab({
   state,
   onSetStage,
   onSaveNotes,
   onDelete,
   onClear,
+  onOpenConnections,
+  onOpenSentInvitations,
+  onToggleDetect,
+  onDismissSyncResult,
   busy
 }: OutreachTabProps) {
   const [query, setQuery] = useState("");
@@ -221,6 +325,15 @@ export function OutreachTab({
           and {readyToMessage === 1 ? "has" : "have"} not been messaged yet.
         </div>
       ) : null}
+
+      <SyncPanel
+        state={state}
+        onOpenConnections={onOpenConnections}
+        onOpenSentInvitations={onOpenSentInvitations}
+        onToggleDetect={onToggleDetect}
+        onDismissSyncResult={onDismissSyncResult}
+        busy={busy}
+      />
 
       <section className="panel">
         <div className="panel-heading">

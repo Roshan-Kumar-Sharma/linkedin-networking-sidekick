@@ -2,7 +2,7 @@
  * Storage schema version. Bump this whenever the shape of `ExtensionState`
  * changes in a way that needs a migration in `storage.ts`.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type TemplateCategory = "referral" | "hr" | "connection-note" | "follow-up" | "custom";
 
@@ -37,6 +37,10 @@ export interface OutreachRecord {
   lastTouchedAt: string;
   /** How many times a message has been copied for this person. */
   touchCount: number;
+  /** Last time this person was seen in the user's pending sent invitations. */
+  invitePendingSeenAt: string | null;
+  /** True when the stage was advanced by a network snapshot rather than by hand. */
+  acceptedAutomatically: boolean;
   notes: string;
 }
 
@@ -91,7 +95,49 @@ export interface ExtensionState {
   templates: MessageTemplate[];
   activeTemplateId: string | null;
   outreach: OutreachRecord[];
+  settings: Settings;
+  networkSync: NetworkSyncState;
   onboardingCompletedAt: string | null;
+}
+
+/** Which LinkedIn network page a snapshot came from. */
+export type NetworkSnapshotKind = "connections" | "sent-invitations";
+
+/** One person read off a network page. */
+export interface NetworkPerson {
+  name: string;
+  profileUrl: string;
+}
+
+export interface NetworkSnapshot {
+  kind: NetworkSnapshotKind;
+  people: NetworkPerson[];
+  capturedAt: string;
+}
+
+export interface NetworkSyncResult {
+  at: string;
+  kind: NetworkSnapshotKind;
+  /** How many people the page showed. */
+  seen: number;
+  /** How many of them matched somebody in the outreach log. */
+  matched: number;
+  /** Names moved from `invited` to `accepted` by this snapshot. */
+  newlyAccepted: string[];
+}
+
+export interface NetworkSyncState {
+  lastConnectionsSyncAt: string | null;
+  lastInvitationsSyncAt: string | null;
+  lastResult: NetworkSyncResult | null;
+}
+
+export interface Settings {
+  /**
+   * Whether visiting a LinkedIn network page may update the outreach log.
+   * Observation only — nothing is ever opened or requested on the user's behalf.
+   */
+  detectAcceptances: boolean;
 }
 
 export interface JobDraft {

@@ -85,8 +85,13 @@ So you can answer the question that actually matters on a Thursday: who accepted
 request and still hasn't been messaged? It also warns you before you contact the same
 person twice.
 
-You set the stages yourself. Nothing watches LinkedIn on your behalf, and the log never
-leaves your computer.
+Open your own connections page from the extension and anyone you invited who now appears
+there is moved to Accepted automatically, with a count on the toolbar icon showing how
+many people are waiting to be messaged.
+
+It only reads that page while you are looking at it. Nothing is checked in the
+background, nothing is sent, and the log never leaves your computer. You can turn the
+whole thing off with one checkbox.
 
 
 CATCHES MISTAKES BEFORE YOU PASTE
@@ -155,9 +160,10 @@ was installed or reloaded, so the user does not have to reload the page manually
 
 **Host permission — https://www.linkedin.com/***
 ```
-The extension only functions on LinkedIn job pages, member profiles, and conversations,
-where it reads the job title, company name, and recipient name displayed on screen to
-fill in the user's message template.
+The extension only functions on LinkedIn job pages, member profiles, conversations, and
+the user's own network pages. It reads the job title, company name, and names displayed
+on screen to fill in the user's message template and to update their own record of who
+they have contacted. It never sends messages or requests pages on the user's behalf.
 ```
 
 ### Data usage
@@ -183,7 +189,7 @@ The public URL where you published [privacy-policy.md](privacy-policy.md).
 | 1 | Compose tab: job captured, recipient detected, preview rendered | Your template, filled in and ready to paste |
 | 2 | Templates tab: several templates + placeholder reference | Write as many templates as you need |
 | 3 | Profile tab | Enter your details once, reuse them everywhere |
-| 4 | Outreach tab grouped by stage | Know who accepted and who is still waiting |
+| 4 | Outreach tab grouped by stage, with the sync panel | Know who accepted and who is still waiting |
 | 5 | Blank-placeholder warning visible | Catches gaps before you send |
 
 Use a fictional recipient name. Never screenshot a real person's profile.

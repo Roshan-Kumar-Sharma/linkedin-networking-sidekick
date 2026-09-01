@@ -1,12 +1,15 @@
 import {
   companyNameSelectors,
   composerSelectors,
+  connectionCardSelectors,
   jobTitleSelectors,
+  networkCardNameSelectors,
   profileLinkSelectors,
   profileNameSelectors,
-  recipientNameSelectors
+  recipientNameSelectors,
+  sentInvitationCardSelectors
 } from "./selectors";
-import type { JobDraft } from "../shared/types";
+import type { JobDraft, NetworkPerson, NetworkSnapshotKind } from "../shared/types";
 import {
   canonicalProfileUrl,
   cleanLinkedInUrl,
@@ -346,4 +349,92 @@ export function extractRecipientProfileUrl(documentRoot: Document, pageUrl: stri
   }
 
   return "";
+}
+
+export function networkPageKind(pathname: string): NetworkSnapshotKind | null {
+  if (pathname.startsWith("/mynetwork/invite-connect/connections")) {
+    return "connections";
+  }
+
+  if (pathname.startsWith("/mynetwork/invitation-manager/sent")) {
+    return "sent-invitations";
+  }
+
+  return null;
+}
+
+function readCardPerson(card: HTMLElement): NetworkPerson | null {
+  const anchor = card.querySelector<HTMLAnchorElement>("a[href*='/in/']");
+  const profileUrl = canonicalProfileUrl(anchor?.getAttribute("href") ?? "");
+
+  if (!profileUrl) {
+    return null;
+  }
+
+  for (const selector of networkCardNameSelectors) {
+    const element = card.querySelector<HTMLElement>(selector);
+    const name = normalizeRecipientName(
+      dedupeWhitespace(element?.innerText || element?.textContent || "")
+    );
+
+    if (looksLikeRecipientName(name)) {
+      return { name, profileUrl };
+    }
+  }
+
+  // A card with a usable link but no readable name is still worth reporting:
+  // matching happens on the profile URL.
+  return { name: "", profileUrl };
+}
+
+/**
+ * Reads the people listed on a network page.
+ *
+ * Card selectors are tried first, then a sweep of every profile anchor in the
+ * document. The sweep is deliberately permissive — these lists are paginated
+ * and their markup changes often, and a partial read is harmless because
+ * reconciliation only ever draws conclusions from a person being *present*.
+ * Nobody is marked withdrawn or rejected for being absent from a snapshot.
+ */
+export function extractNetworkPeople(
+  documentRoot: Document,
+  pathname: string
+): NetworkPerson[] | null {
+  const kind = networkPageKind(pathname);
+
+  if (!kind) {
+    return null;
+  }
+
+  const cardSelectors =
+    kind === "connections" ? connectionCardSelectors : sentInvitationCardSelectors;
+  const byProfileUrl = new Map<string, NetworkPerson>();
+
+  for (const selector of cardSelectors) {
+    for (const card of Array.from(documentRoot.querySelectorAll<HTMLElement>(selector))) {
+      const person = readCardPerson(card);
+
+      if (person && !byProfileUrl.has(person.profileUrl)) {
+        byProfileUrl.set(person.profileUrl, person);
+      }
+    }
+  }
+
+  for (const anchor of Array.from(
+    documentRoot.querySelectorAll<HTMLAnchorElement>("a[href*='/in/']")
+  )) {
+    const profileUrl = canonicalProfileUrl(anchor.getAttribute("href") ?? "");
+
+    if (!profileUrl || byProfileUrl.has(profileUrl)) {
+      continue;
+    }
+
+    const name = normalizeRecipientName(
+      dedupeWhitespace(anchor.innerText || anchor.textContent || "")
+    );
+
+    byProfileUrl.set(profileUrl, { name: looksLikeRecipientName(name) ? name : "", profileUrl });
+  }
+
+  return [...byProfileUrl.values()];
 }

@@ -48,9 +48,41 @@ Three rules shaped every decision here:
 └────────────────────────┘
 ```
 
-The service worker does one thing: call `ensureInitialized()` on `onInstalled` and
-`onStartup` so a first-run popup never opens against empty storage. It holds no state and
-brokers no messages — the popup talks to content scripts directly.
+The service worker seeds storage on `onInstalled` and `onStartup` so a first-run popup never
+opens against empty storage. Since 1.2.0 it also owns two things the popup cannot: it
+receives `NETWORK_SNAPSHOT` messages from the network observer and reconciles them (the
+popup is usually closed when those arrive), and it keeps the toolbar badge in sync by
+listening to `chrome.storage.onChanged`. It still holds no state of its own, and the popup
+still talks to content scripts directly.
+
+## Request flow: detecting an acceptance
+
+```
+User clicks "Open my connections"
+        │
+        ▼
+chrome.tabs.create({ active: true })   ← visible, foreground, user-initiated
+        │
+        ▼
+LinkedIn renders the connections page; the user scrolls it
+        │
+        ▼
+network-content.js  ── MutationObserver, 900ms debounce ──►
+        │  extractNetworkPeople(document, pathname)
+        │  reports only people not already sent this page view
+        ▼
+Service worker ──► reconcileNetworkSnapshot(snapshot)
+        │            present + stage "invited"  ->  "accepted"
+        │            absent                     ->  nothing
+        ▼
+chrome.storage.onChanged ──► refreshBadge()
+        │
+        ▼
+Badge shows how many people are ready to be messaged
+```
+
+The badge needs no clearing logic: it counts records at stage `accepted`, and messaging
+someone moves them to `messaged`, so the number falls on its own.
 
 ## Request flow: composing a message
 
@@ -101,6 +133,7 @@ clipboard regardless.
 | `src/background.ts` | Service worker. Seeds storage, nothing else. |
 | `src/content/job-content.ts` | Answers `GET_JOB_DRAFT` on job pages. |
 | `src/content/message-content.ts` | Answers `PING_CONTEXT` and `GET_RECIPIENT_NAME` anywhere on LinkedIn. |
+| `src/content/network-content.ts` | Observes `/mynetwork/*` while the user is on it and posts snapshots to the service worker. Pure observer — never navigates, fetches, or clicks. |
 | `src/linkedin/selectors.ts` | Every CSS selector, in one file, ordered most-specific first. **This is the file that breaks when LinkedIn ships a redesign.** |
 | `src/linkedin/extractors.ts` | Turns the DOM into a `JobDraft` or a recipient name. Pure functions over a `Document`, so they are testable without a browser. |
 | `src/shared/types.ts` | The whole data model, plus `SCHEMA_VERSION`. |

@@ -71,3 +71,32 @@ export const profileLinkSelectors = [
   "a[href^='/in/']",
   "a[href*='linkedin.com/in/']"
 ];
+
+/**
+ * Cards on /mynetwork/invite-connect/connections/. Tried before the generic
+ * anchor sweep because a card scopes the name to the right person; the sweep
+ * can pick up "Message" buttons and other incidental profile links.
+ */
+export const connectionCardSelectors = [
+  ".mn-connection-card",
+  "[data-view-name='connections-list-item']",
+  "li.mn-connection-card",
+  "section.mn-connections li"
+];
+
+/** Cards on /mynetwork/invitation-manager/sent/. */
+export const sentInvitationCardSelectors = [
+  ".invitation-card",
+  "[data-view-name='sent-invitation-item']",
+  "li.invitation-card",
+  ".mn-invitation-list li"
+];
+
+/** The name inside one of those cards. */
+export const networkCardNameSelectors = [
+  ".mn-connection-card__name",
+  ".invitation-card__title",
+  ".artdeco-entity-lockup__title",
+  "a[href*='/in/'] span[aria-hidden='true']",
+  "a[href*='/in/']"
+];

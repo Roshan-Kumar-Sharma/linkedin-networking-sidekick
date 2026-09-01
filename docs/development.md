@@ -33,10 +33,12 @@ or the icons, restart it.
 
 ```
 src/
-  background.ts            service worker — seeds storage on install/startup
+  background.ts            service worker — seeds storage, reconciles network
+                           snapshots, keeps the toolbar badge in sync
   content/
     job-content.ts         answers GET_JOB_DRAFT on /jobs/*
     message-content.ts     answers PING_CONTEXT and GET_RECIPIENT_NAME
+    network-content.ts     observes /mynetwork/* and posts snapshots
   linkedin/
     selectors.ts           every CSS selector lives here
     extractors.ts          DOM -> JobDraft | recipient name
@@ -140,6 +142,9 @@ warning and a question at store review. Current set:
 | `storage` | The state key. |
 | `scripting` | Re-injecting content scripts into tabs that predate installation. |
 | `activeTab` | Grants access to the current tab when the user clicks the toolbar icon. |
+
+`chrome.tabs.create()` is used to open the connections page and needs **no** permission —
+only reading a tab's properties does, which is why `tabs` is still absent.
 | `host_permissions: https://www.linkedin.com/*` | Declared content scripts. |
 
 `tabs` was deliberately removed — it triggers a "read your browsing history" warning, and

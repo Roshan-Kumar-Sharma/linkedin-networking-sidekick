@@ -46,6 +46,23 @@ the storage module is imported.
 | Notes, delete, clear | CRUD regressions |
 | The log survives a reload, newest first | Ordering and normalisation on read |
 
+### `tests/network-sync.test.ts`
+
+| Test | Guards against |
+|---|---|
+| Present in connections + `invited` → `accepted` | The core feature |
+| **Absence never changes anybody** | The pagination trap: marking most of the log withdrawn because it was not on page one |
+| Snapshots only move people forward from `invited` | Regressing someone already messaged |
+| A hand-set `replied` survives a snapshot | Automation overwriting what the user knows |
+| Sent-invitations snapshots only timestamp | Inventing a stage change from "still pending" |
+| Unknown people are ignored | A snapshot growing the log into a harvested contact list |
+| Records without a profile URL are never auto-advanced | Name collisions silently rewriting a stage |
+| Differently shaped URLs still match | `?trk=` and capitalisation splitting one person in two |
+| Detection off makes snapshots a no-op | The toggle not actually doing anything |
+| Reconciling twice accepts once | `acceptedAt` being rewritten on every visit |
+| `countReadyToMessage` matches the badge | A badge that never clears |
+| A 1.1.x install gains settings and sync state | Upgrades losing the log, or landing with detection off |
+
 ### `tests/extractors.test.ts`
 
 | Test | Guards against |
@@ -70,8 +87,15 @@ the storage module is imported.
 
 **The extractors.** They need a real LinkedIn DOM, and LinkedIn is authenticated, changes
 weekly, and cannot be checked into a fixture without capturing someone's page. They are
-written as pure functions over a `Document` so they *can* be tested against a saved
-fixture later — that is the highest-value test to add next.
+written as pure functions over a `Document`, and during development are exercised against a
+hand-built approximation of the connections list — cards with profile links plus incidental
+`/messaging/` and `/company/` links that must not be mistaken for people. Checking a
+sanitised fixture into `tests/` and running it under a DOM shim is the highest-value test
+still to add.
+
+**The network observer's timing.** The MutationObserver debounce, the five-minute stop, and
+the SPA path polling are verified by hand. `reconcileNetworkSnapshot` — the part that can
+corrupt data — is covered thoroughly.
 
 **The popup UI.** Rendered and walked manually during development against a stubbed
 `chrome` API. Worth automating if the UI grows.
@@ -146,6 +170,22 @@ reach, and it is the part LinkedIn breaks.
 - [ ] Search filters across person, company, and role.
 - [ ] Remove and **Clear all** both need a second confirming click.
 - [ ] A row sitting in **Messaged** for 7+ days shows its age in the warning colour.
+
+### Acceptance detection
+
+- [ ] With people logged as **Invited**, press **Open my connections**. A normal, visible
+      tab opens on your connections page.
+- [ ] Reopen the popup: anyone in that list who was `invited` is now under **Accepted**,
+      tagged "accepted your invite".
+- [ ] The toolbar icon shows a badge with the ready-to-message count.
+- [ ] Message one of them (copy a referral template) → the badge drops by one.
+- [ ] Someone logged as `invited` who is **not** in your connections stays `invited`.
+      Nothing is marked withdrawn.
+- [ ] Scrolling further down the connections list picks up more people.
+- [ ] Someone already at **Replied** stays there after a check.
+- [ ] **Open sent invitations** does not change any stage.
+- [ ] Untick the toggle, revisit the connections page → nothing changes.
+- [ ] `chrome://extensions` → service worker console is clean during all of the above.
 
 ### Profile and backup
 

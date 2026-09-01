@@ -6,13 +6,15 @@ Everything is stored under a single `chrome.storage.local` key: **`referralSidek
 
 ```ts
 interface ExtensionState {
-  schemaVersion: number;              // currently 3
+  schemaVersion: number;              // currently 4
   profile: UserProfile;
   jobs: JobContext[];                 // newest first, capped at 50
   activeJobId: string | null;
   templates: MessageTemplate[];       // at least 1, capped at 50
   activeTemplateId: string | null;
   outreach: OutreachRecord[];         // newest first, capped at 500
+  settings: Settings;
+  networkSync: NetworkSyncState;
   onboardingCompletedAt: string | null;
 }
 ```
@@ -103,6 +105,8 @@ interface OutreachRecord {
   repliedAt: string | null;   // set by hand
   lastTouchedAt: string;
   touchCount: number;
+  invitePendingSeenAt: string | null;   // last seen in sent invitations
+  acceptedAutomatically: boolean;       // stage advanced by a snapshot, not by hand
   notes: string;
 }
 ```
@@ -128,6 +132,24 @@ identity key is computed by `outreachIdentity()`:
 > over the name and the URL is discarded. Without that, the next person copied inherits the
 > previous person's profile URL and silently overwrites their record. There is a regression
 > test for exactly this.
+
+### `Settings` and `NetworkSyncState`
+
+```ts
+interface Settings {
+  detectAcceptances: boolean;   // default true
+}
+
+interface NetworkSyncState {
+  lastConnectionsSyncAt: string | null;
+  lastInvitationsSyncAt: string | null;
+  lastResult: NetworkSyncResult | null;   // shown once in the UI, dismissable
+}
+```
+
+`detectAcceptances` gates the whole reconciliation path. With it off,
+`reconcileNetworkSnapshot()` returns the state untouched and records no result — the
+content script still runs, but nothing it reports is acted on.
 
 #### Stage transitions
 
@@ -206,6 +228,18 @@ state untouched.
 `SCHEMA_VERSION` was still bumped. It is the number the sync protocol in
 [web-platform.md](web-platform.md) will negotiate on, so it needs to track the shape even
 when normalisation absorbs the change.
+
+### v3 → v4 (1.1.0 → 1.2.0)
+
+Additive again. `settings` defaults to `{ detectAcceptances: true }`, `networkSync` to all
+nulls, and each `OutreachRecord` gains `invitePendingSeenAt: null` and
+`acceptedAutomatically: false`. Normalisation supplies all five, so a 1.1.x install upgrades
+on the next popup open with the log intact.
+
+Note the deliberate default: `detectAcceptances` is normalised as
+`raw?.settings?.detectAcceptances !== false`, so a missing value means **on**, and only an
+explicit `false` turns it off. A `!== false` test rather than a truthiness test is what
+keeps an upgrading install from silently landing with the feature disabled.
 
 ### Writing the next migration
 
