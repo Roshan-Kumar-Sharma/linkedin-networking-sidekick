@@ -2,6 +2,7 @@ import {
   extractJobDraft,
   extractProfileName,
   extractRecipientName,
+  extractRecipientProfileUrl,
   getMessageComposer,
   isProfilePage
 } from "../linkedin/extractors";
@@ -18,6 +19,7 @@ function readRecipientName(): string {
 
 function readContext(): TabContext {
   const recipientName = readRecipientName();
+  const recipientProfileUrl = extractRecipientProfileUrl(document, window.location.href);
   const hasComposer = Boolean(getMessageComposer(document));
   const pathname = window.location.pathname;
 
@@ -33,6 +35,7 @@ function readContext(): TabContext {
     page,
     hasComposer,
     recipientName,
+    recipientProfileUrl,
     jobDraft: extractJobDraft(document, window.location.href)
   };
 }
@@ -45,7 +48,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendRe
   }
 
   if (message.type === "GET_RECIPIENT_NAME") {
-    const response: RecipientResponse = { ok: true, recipientName: readRecipientName() };
+    const response: RecipientResponse = {
+      ok: true,
+      recipientName: readRecipientName(),
+      recipientProfileUrl: extractRecipientProfileUrl(document, window.location.href)
+    };
     sendResponse(response);
   }
 });

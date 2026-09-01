@@ -1,6 +1,6 @@
 # Privacy Policy — Referral Sidekick for LinkedIn
 
-**Last updated: 23 August 2026**
+**Last updated: 1 September 2026**
 **Applies to: extension version 1.x**
 
 > Publish this document at a stable public URL and enter that URL in the Chrome Web Store
@@ -24,8 +24,27 @@ your device:
 - **Your message templates** — the text you write, and its name and category.
 - **Jobs you capture** — the company name, job title, and job URL of LinkedIn postings you
   explicitly save, and the time you saved them.
+- **Your outreach log** — when you copy a message, the extension records who you copied it
+  for: their displayed name, their LinkedIn profile URL if it could be read from the page,
+  the company and role you were writing about, which stage you have marked them at, the
+  dates of those stages, and any note you add yourself.
 
 That is the complete list.
+
+### About the outreach log
+
+The outreach log contains the names of other people — the ones you contact. It is worth
+being explicit about how that is handled:
+
+- It is written **only when you copy a message**, and only for the person you were writing
+  to at that moment. Nothing scans, harvests, or builds lists of people.
+- It stores a name, a profile link, and the stage you set. It does not store their
+  headline, their photo, their contact details, their employment history, or anything else
+  from their profile.
+- It never leaves your device, exactly like everything else here.
+- You can delete any entry, or clear the whole log, from the Outreach tab.
+- Stages are set by you. The extension does not watch LinkedIn to detect whether someone
+  accepted your request or replied to you.
 
 ## What is read from LinkedIn
 
@@ -33,7 +52,8 @@ When you click the extension icon on a LinkedIn page, or press **Capture this pa
 **Detect from page**, the extension reads what is already visible on that page:
 
 - On a job posting: the job title, company name, and the page URL.
-- On a member profile or in a conversation: that person's displayed name.
+- On a member profile or in a conversation: that person's displayed name and the URL of
+  their profile.
 
 This information is used to fill in your template. It is written to your device only if you
 save the job. It is never transmitted.
@@ -67,8 +87,8 @@ website.
 
 - **View and edit** everything from the extension popup at any time.
 - **Export** a JSON copy of your profile and templates from the Profile tab.
-- **Delete** individual jobs or templates, or use **Reset everything** to erase all stored
-  data.
+- **Delete** individual jobs, templates, or outreach entries — or use **Clear all** on the
+  Outreach tab, or **Reset everything** to erase all stored data.
 - **Uninstalling** the extension deletes everything it stored. Chrome removes the
   extension's local storage automatically; no copy is retained anywhere, because no copy
   was ever made.

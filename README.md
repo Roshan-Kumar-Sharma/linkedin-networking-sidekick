@@ -20,7 +20,9 @@ requests, and stores everything on your own machine.
    your application.
 
 Steps 3 and 4 are where the same six sentences get retyped forty times a week. That is the
-part this replaces.
+part this replaces. The Outreach tab handles the other half of the problem: by Thursday you
+cannot remember which of Monday's thirty requests accepted, or which of those you already
+messaged.
 
 ## What it does
 
@@ -30,6 +32,7 @@ part this replaces.
 | **Detects who you're talking to** | Reads the name from an open conversation or a member profile page. |
 | **Fills your templates** | Your own wording, with `{{recipientFirstName}}`, `{{companyName}}`, `{{jobTitle}}` and your own details substituted in. |
 | **Warns before you paste** | Flags blank placeholders, misspelled ones, and connection notes over LinkedIn's 300-character limit. |
+| **Remembers who you contacted** | Every copied message is logged. Move people through invited → accepted → messaged → replied, and see at a glance who accepted but hasn't been messaged yet. |
 | **Stays yours** | Everything lives in `chrome.storage.local`. Export a JSON backup any time. |
 
 ## Install from source
@@ -74,5 +77,5 @@ Everything else lives in [`docs/`](docs/README.md):
 
 ## Status
 
-Version 1.0.0 — feature-complete for the Chrome Web Store. See the
+Version 1.1.0 — feature-complete for the Chrome Web Store. See the
 [roadmap](docs/roadmap.md) for what comes next.

@@ -6,6 +6,11 @@ Multi-user extension: user profile, unlimited named templates, job capture, reci
 detection from conversations and profile pages, placeholder warnings, JSON backup,
 dark mode.
 
+## Shipped — 1.1.0 (phase 2.1)
+
+The outreach log. Copying a message records who it was for; the Outreach tab groups people
+by stage and Compose warns when you are about to contact someone twice.
+
 ---
 
 ## Phase 2 — the outreach log
@@ -17,10 +22,19 @@ back on you, which is exactly what the extension was supposed to remove.
 
 Three features, in dependency order.
 
-### 2.1 — Log outreach at the moment of copying
+### 2.1 — Log outreach at the moment of copying — **shipped in 1.1.0**
 
-**Ship this first. It is small, it is entirely local, and every later feature depends on
-the data it produces.**
+*Shipped as designed, with three things learned in the building:*
+
+- **Identity is harder than it looks.** A detected profile URL is only valid while the
+  recipient name still matches what it was detected alongside. Typing over the name has to
+  discard the URL, or the next person logged silently overwrites the previous one. See
+  [data-model.md](data-model.md#identity-and-deduplication).
+- **Stages only move forward.** Copying a follow-up for someone already marked `replied`
+  must not knock them back to `messaged`.
+- **Logging must never look like a failed copy.** The clipboard write happens first and its
+  success is reported independently; a storage failure downgrades the message rather than
+  reporting an error the user would misread.
 
 When the user copies a message, record what happened: who, which company, which job, which
 template, and when. That single write turns the extension from a text generator into a
@@ -47,8 +61,9 @@ A new **Outreach** tab lists these grouped by stage, with manual stage buttons. 
 detection yet — the user moves records along themselves. Even fully manual this is useful,
 and it validates the data model before any scraping is written.
 
-`profileUrl` is the identity key. Names collide; profile URLs do not. Capture it in
-`message-content.ts` alongside the name.
+`profileUrl` is the identity key. Names collide; profile URLs do not. Captured in
+`message-content.ts` alongside the name, and canonicalised so the same person reached from
+three different places collapses to one record.
 
 ### 2.2 — Detect who accepted
 
@@ -77,6 +92,10 @@ crosses from observation into automated access and puts the user's account at ri
 
 With stages and timestamps, the useful question answers itself: **who accepted and has not
 been messaged yet?**
+
+1.1.0 already answers it in the crudest possible way — a banner counting people in the
+`accepted` group, and a stale marker on anything sitting in `messaged` for a week. What is
+still missing is everything that makes it actionable:
 
 - **Ready to message** — accepted, never messaged. The highest-value list in the product.
 - **Awaiting reply** — messaged N days ago, no reply. Feeds a follow-up template.

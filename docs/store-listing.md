@@ -74,6 +74,21 @@ Plus your own custom fields — notice period, visa status, calendar link, anyth
 find yourself typing twice.
 
 
+KEEPS TRACK OF WHO YOU CONTACTED
+
+Every message you copy is logged against the person you copied it for. Move them along
+as things happen:
+
+  Invited -> Accepted -> Messaged -> Replied -> Closed
+
+So you can answer the question that actually matters on a Thursday: who accepted my
+request and still hasn't been messaged? It also warns you before you contact the same
+person twice.
+
+You set the stages yourself. Nothing watches LinkedIn on your behalf, and the log never
+leaves your computer.
+
+
 CATCHES MISTAKES BEFORE YOU PASTE
 
   - Warns when a template references a profile field you haven't filled in yet
@@ -88,6 +103,7 @@ YOUR DATA STAYS ON YOUR COMPUTER
   - Makes zero network requests — nothing is uploaded anywhere, ever
   - No analytics, no tracking, no third parties
   - Export your templates and profile to a JSON file whenever you want
+  - Delete any outreach entry, or clear the whole log, whenever you want
   - Uninstalling deletes everything
 
 
@@ -112,16 +128,17 @@ sponsored by LinkedIn Corporation.
 ### Single purpose
 
 ```
-Fills the user's own saved message templates with details from a LinkedIn job posting so
-they can copy a personalised outreach message and send it themselves.
+Helps the user run their own job referral outreach on LinkedIn: it fills their saved
+message templates with details from the job posting and person they are viewing, and keeps
+a local record of who they have already contacted so they can follow up.
 ```
 
 ### Permission justifications
 
 **storage**
 ```
-Saves the user's message templates, profile details, and captured job list on their own
-device. No data leaves the browser.
+Saves the user's message templates, profile details, captured job list, and their own
+record of who they have contacted, on their own device. No data leaves the browser.
 ```
 
 **activeTab**
@@ -166,7 +183,8 @@ The public URL where you published [privacy-policy.md](privacy-policy.md).
 | 1 | Compose tab: job captured, recipient detected, preview rendered | Your template, filled in and ready to paste |
 | 2 | Templates tab: several templates + placeholder reference | Write as many templates as you need |
 | 3 | Profile tab | Enter your details once, reuse them everywhere |
-| 4 | Blank-placeholder warning visible | Catches gaps before you send |
+| 4 | Outreach tab grouped by stage | Know who accepted and who is still waiting |
+| 5 | Blank-placeholder warning visible | Catches gaps before you send |
 
 Use a fictional recipient name. Never screenshot a real person's profile.
 

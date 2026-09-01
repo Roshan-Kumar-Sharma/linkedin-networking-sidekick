@@ -133,7 +133,7 @@ code {
 
 .tab-bar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 2px;
   padding: 3px;
   background: var(--surface-muted);
@@ -142,12 +142,12 @@ code {
 }
 
 .tab-button {
-  padding: 6px 4px;
+  padding: 6px 2px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -568,4 +568,122 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Outreach --------------------------------------------------------------- */
+
+.notice.success-notice {
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 12px;
+}
+
+.outreach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outreach-row {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.outreach-toggle {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.outreach-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.outreach-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outreach-meta {
+  grid-column: 1;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outreach-age {
+  grid-row: 1;
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.outreach-age.stale {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.outreach-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 9px 9px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+}
+
+.stage-picker {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border-radius: 8px;
+}
+
+.stage-button {
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stage-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.stage-button.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.stage-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.outreach-link {
+  align-self: flex-start;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
 }

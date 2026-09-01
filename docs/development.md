@@ -51,6 +51,7 @@ src/
     App.tsx                shell, tabs, mutation handlers
     chrome-bridge.ts       tab messaging, clipboard, download
     components/            one component per tab + Field + Onboarding
+                           (ComposeTab, OutreachTab, TemplatesTab, JobsTab, ProfileTab)
     popup.css              all styles, light and dark
 static/
   manifest.json            version is injected from package.json at build time

@@ -79,21 +79,23 @@ For version 1.0 the answers are simple, because the extension has no backend:
 
 **Single purpose** — one sentence, and it must match the description:
 
-> Fills the user's own saved message templates with details from a LinkedIn job posting so
-> they can copy a personalised outreach message and send it themselves.
+> Helps the user run their own job referral outreach on LinkedIn: it fills their saved
+> message templates with details from the job posting and person they are viewing, and keeps
+> a local record of who they have already contacted so they can follow up.
 
 **Permission justifications:**
 
 | Permission | Justification to paste |
 |---|---|
-| `storage` | Saves the user's message templates, profile details, and captured job list on their own device. No data leaves the browser. |
+| `storage` | Saves the user's message templates, profile details, captured job list, and their own record of who they have contacted, on their own device. No data leaves the browser. |
 | `activeTab` | Reads the currently open LinkedIn tab, only when the user clicks the extension icon, to detect the job posting or the name of the person they are viewing. |
 | `scripting` | Injects the content script into a LinkedIn tab that was already open before the extension was installed or reloaded, so the user does not have to reload the page. |
 | `host_permissions` (`https://www.linkedin.com/*`) | The extension only functions on LinkedIn job pages, member profiles, and conversations, where it reads the job title, company name, and recipient name shown on screen. |
 
-**Data usage disclosures** — for 1.0, tick **nothing**. The extension collects no data as
-the store defines it: nothing is transmitted anywhere. Then affirm all three certifications
-(no unrelated use, no unrelated transfer, no sale).
+**Data usage disclosures** — tick **nothing**. The extension collects no data as the store
+defines it: nothing is transmitted anywhere. The outreach log stores third-party names, but
+only on the user's own device, so it is storage rather than collection. Then affirm all
+three certifications (no unrelated use, no unrelated transfer, no sale).
 
 > **If you ever add the sync service** described in [web-platform.md](web-platform.md),
 > every answer here changes. You must declare "Personally identifiable information" and

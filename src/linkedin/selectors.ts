@@ -53,3 +53,21 @@ export const profileNameSelectors = [
   "main section h1",
   "main h1"
 ];
+
+/**
+ * Anchors that point at a member's profile. Shared by the recipient name and
+ * recipient profile URL extractors so the two can never disagree about which
+ * person on the page they are describing.
+ */
+export const profileLinkSelectors = [
+  ".msg-s-profile-card-one-to-one a.profile-card-one-to-one__profile-link",
+  ".msg-overlay-conversation-bubble-header a[href^='/in/']",
+  ".msg-overlay-conversation-bubble-header a[href*='linkedin.com/in/']",
+  ".artdeco-entity-lockup__title a.profile-card-one-to-one__profile-link",
+  ".artdeco-entity-lockup__title a[href^='/in/']",
+  ".artdeco-entity-lockup__title a[href*='linkedin.com/in/']",
+  "a.profile-card-one-to-one__profile-link[href^='/in/']",
+  "a.profile-card-one-to-one__profile-link[href*='linkedin.com/in/']",
+  "a[href^='/in/']",
+  "a[href*='linkedin.com/in/']"
+];

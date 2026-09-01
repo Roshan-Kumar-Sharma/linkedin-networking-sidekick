@@ -18,6 +18,7 @@ copying profiles or data through automated means, and overloading the service.
 | Scraping profile lists or exporting contacts | **Yes** | No. It reads one job posting or one person's displayed name, only on the page the user is already looking at. |
 | Automated navigation or background requests to LinkedIn | **Yes** | No. The extension never navigates, never fetches, and does nothing unless the user clicks. |
 | Reading the page the user has open | No | Yes — this is what it does. |
+| Keeping a record of people contacted | No | Yes, locally. One row per person the user copied a message for, written only at that moment. Not a harvested list. |
 
 The distinction that matters: **the extension never generates activity on LinkedIn's
 servers.** Every request LinkedIn sees comes from the user clicking something themselves.
@@ -53,13 +54,26 @@ that purpose accurately.
 
 Declared purpose:
 
-> Fills the user's own saved message templates with details from a LinkedIn job posting so
-> they can copy a personalised outreach message and send it themselves.
+> Helps the user run their own job referral outreach on LinkedIn: it fills their saved
+> message templates with details from the job posting and person they are viewing, and keeps
+> a local record of who they have already contacted so they can follow up.
 
-Job capture, recipient detection, template management, and the profile all serve that one
-purpose directly. Adding an unrelated feature — a resume builder, an interview tracker, a
-salary tool — would break single purpose and require either a separate extension or a
-re-scoped declaration.
+Job capture, recipient detection, template management, the profile, and the outreach log
+all serve that one purpose directly — the log exists so the user knows who to follow up
+with, which is the second half of the same task. Adding an unrelated feature — a resume
+builder, a salary tool, autofill for other job boards — would break single purpose and
+require either a separate extension or a re-scoped declaration.
+
+**On the outreach log specifically.** It stores names of *other people*. Nothing is
+transmitted, so the store's data-collection disclosures do not change, but two lines must
+not be crossed:
+
+- It is written only when the user copies a message, for the one person they were writing
+  to. Anything that builds a list of people from a page — a company's People tab, a search
+  result, a connections list — is scraping, and LinkedIn prohibits it.
+- It stores a name, a profile link, and stages. Pulling in headlines, photos, or employment
+  history would be collecting data beyond what the single purpose needs, which the Limited
+  Use policy forbids outright.
 
 ### Minimum permissions
 
@@ -112,6 +126,7 @@ Before each release:
 - [ ] No code path issues a network request.
 - [ ] No background timer touches LinkedIn.
 - [ ] The listing describes only what this build does.
-- [ ] The privacy policy still matches the code.
+- [ ] The privacy policy still matches the code — including everything the outreach log
+      stores about third parties.
 
 The last one is the one that will eventually be false. Check it honestly.

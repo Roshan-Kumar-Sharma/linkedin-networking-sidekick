@@ -30,6 +30,30 @@ the storage module is imported.
 | Foreign JSON is refused | Importing an unrelated file and corrupting state |
 | Corrupt state is repaired | A malformed storage blob throwing on popup open |
 
+### `tests/outreach.test.ts`
+
+| Test | Guards against |
+|---|---|
+| A connection note logs as `invited`; anything else as `messaged` | The category → stage mapping silently inverting |
+| Copying twice updates one record and bumps `touchCount` | A duplicate row per copy |
+| Differently shaped profile URLs match the same person | `/in/Priya-Raman/?miniProfileUrn=…` and `https://www.linkedin.com/in/priya-raman` splitting into two records |
+| Without a URL, people match on name **and** company | The same name at two companies collapsing into one record |
+| **A different person is never folded into the previous person's record** | The identity bug found in testing: a stale detected profile URL overwriting the previous person |
+| A hand-set stage is never walked back by copying | A follow-up knocking `replied` back to `messaged` |
+| Logging never auto-advances past `messaged` | Claiming an acceptance nothing actually detected |
+| Stage timestamps stamp once | `acceptedAt` being rewritten every time the stage is revisited |
+| A copy with no recipient name logs nothing | Blank rows from copying with an empty name |
+| Notes, delete, clear | CRUD regressions |
+| The log survives a reload, newest first | Ordering and normalisation on read |
+
+### `tests/extractors.test.ts`
+
+| Test | Guards against |
+|---|---|
+| `canonicalProfileUrl` collapses every URL shape LinkedIn hands out | The identity key fragmenting across surfaces |
+| It rejects non-profile links | A job or company URL being treated as a person |
+| It decodes percent-encoded slugs | Non-ASCII names producing two identities |
+
 ### `tests/template.test.ts`
 
 | Test | Guards against |
@@ -105,6 +129,24 @@ reach, and it is the part LinkedIn breaks.
 - [ ] A misspelled placeholder is listed as unknown and survives into the output.
 - [ ] Copy works with no job saved (job placeholders render empty).
 
+### Outreach log
+
+- [ ] Copying a message logs the person; the status banner names them.
+- [ ] A connection-note template lands them in **Invited**; a referral or HR template in
+      **Messaged**.
+- [ ] Copying again for the same person updates the one row and shows `2×`.
+- [ ] Compose warns "You already contacted …" once a person is logged.
+- [ ] **Detect from page** on a profile, then copy → the row has a working **Open profile**
+      link.
+- [ ] Type a *different* name over a detected one, then copy → a **new** row appears, and
+      the first person's row is untouched. (This is the regression that matters most.)
+- [ ] Moving a row to **Accepted** re-groups it and updates the "ready to message" banner.
+- [ ] A row marked **Replied** stays there after copying a follow-up for that person.
+- [ ] Notes save on blur and survive reopening the popup.
+- [ ] Search filters across person, company, and role.
+- [ ] Remove and **Clear all** both need a second confirming click.
+- [ ] A row sitting in **Messaged** for 7+ days shows its age in the warning colour.
+
 ### Profile and backup
 
 - [ ] Every field saves and survives a browser restart.
@@ -113,6 +155,8 @@ reach, and it is the part LinkedIn breaks.
 - [ ] **Export JSON** downloads; **Import JSON** restores into a reset profile.
 - [ ] Importing an unrelated `.json` shows an error and changes nothing.
 - [ ] **Reset everything** needs two clicks and returns to onboarding.
+- [ ] Upgrading a 1.0.x install keeps profile, templates, and jobs, and starts the outreach
+      log empty.
 
 ### Environment
 

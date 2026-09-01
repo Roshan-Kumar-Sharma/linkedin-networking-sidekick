@@ -6,6 +6,7 @@ export const LEGACY_STORAGE_KEY = "linkedinMessageHelperState";
 
 export const MAX_RECENT_JOBS = 50;
 export const MAX_TEMPLATES = 50;
+export const MAX_OUTREACH_RECORDS = 500;
 /** LinkedIn truncates the note attached to a connection request at 300 chars. */
 export const CONNECTION_NOTE_LIMIT = 300;
 

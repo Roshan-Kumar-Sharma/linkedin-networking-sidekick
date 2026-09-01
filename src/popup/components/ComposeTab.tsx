@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { CATEGORY_LABELS, CONNECTION_NOTE_LIMIT } from "../../shared/constants";
+import { findOutreachMatch } from "../../shared/storage";
 import { buildTemplateVariables, inspectTemplate, renderTemplate } from "../../shared/template";
 import type { ExtensionState, JobContext, MessageTemplate, TabContext } from "../../shared/types";
 import { Field } from "./Field";
@@ -10,7 +11,9 @@ interface ComposeTabProps {
   activeJob: JobContext | null;
   activeTemplate: MessageTemplate | null;
   recipientName: string;
+  recipientProfileUrl: string;
   onRecipientNameChange: (value: string) => void;
+  onGoToOutreach: () => void;
   onDetectRecipient: () => void;
   onCaptureJob: () => void;
   onSelectJob: (jobId: string) => void;
@@ -24,13 +27,25 @@ function jobLabel(job: JobContext): string {
   return `${job.jobTitle} — ${job.companyName}`;
 }
 
+function describeAge(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+
+  if (days <= 0) {
+    return "today";
+  }
+
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
 export function ComposeTab({
   state,
   tabContext,
   activeJob,
   activeTemplate,
   recipientName,
+  recipientProfileUrl,
   onRecipientNameChange,
+  onGoToOutreach,
   onDetectRecipient,
   onCaptureJob,
   onSelectJob,
@@ -52,6 +67,20 @@ export function ComposeTab({
   const issues = useMemo(
     () => (activeTemplate ? inspectTemplate(activeTemplate.body, variables) : { empty: [], unknown: [] }),
     [activeTemplate, variables]
+  );
+
+  // Surfaces "you already did this" before a duplicate message goes out.
+  const existingOutreach = useMemo(
+    () =>
+      recipientName.trim()
+        ? findOutreachMatch(
+            state.outreach,
+            recipientProfileUrl,
+            recipientName,
+            activeJob?.companyName ?? ""
+          )
+        : null,
+    [state.outreach, recipientProfileUrl, recipientName, activeJob?.companyName]
   );
 
   const isConnectionNote = activeTemplate?.category === "connection-note";
@@ -90,6 +119,17 @@ export function ComposeTab({
             placeholder="Who are you messaging?"
           />
         </Field>
+
+        {existingOutreach ? (
+          <div className="notice warning">
+            You already contacted {existingOutreach.personName}{" "}
+            {describeAge(existingOutreach.lastTouchedAt)}
+            {existingOutreach.touchCount > 1 ? ` (${existingOutreach.touchCount} times)` : ""}.
+            <button type="button" className="link-button" onClick={onGoToOutreach}>
+              See the log
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section className="panel">

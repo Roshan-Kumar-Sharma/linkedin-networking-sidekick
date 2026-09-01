@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ComposeTab } from "./components/ComposeTab";
 import { JobsTab } from "./components/JobsTab";
 import { Onboarding } from "./components/Onboarding";
+import { OutreachTab } from "./components/OutreachTab";
 import { ProfileTab } from "./components/ProfileTab";
 import { TemplatesTab } from "./components/TemplatesTab";
 import { copyToClipboard, downloadJson, sendTabMessage } from "./chrome-bridge";
@@ -9,31 +10,37 @@ import type { ContextResponse, JobDraftResponse, RecipientResponse } from "../sh
 import {
   buildBackup,
   clearJobs,
+  clearOutreach,
   completeOnboarding,
   createTemplate,
   deleteJob,
+  deleteOutreachRecord,
   deleteTemplate,
   duplicateTemplate,
   ensureInitialized,
   getActiveJob,
   getActiveTemplate,
+  logOutreach,
   restoreBackup,
   resetEverything,
   saveJobDraft,
   saveProfile,
   setActiveJob,
   setActiveTemplate,
+  setOutreachStage,
+  updateOutreachNotes,
   updateTemplate
 } from "../shared/storage";
 import type {
   ExtensionState,
   JobDraft,
+  OutreachStage,
   TabContext,
   TemplateCategory,
   UserProfile
 } from "../shared/types";
 
-type TabId = "compose" | "templates" | "jobs" | "profile";
+type TabId = "compose" | "outreach" | "templates" | "jobs" | "profile";
 
 interface Status {
   tone: "neutral" | "success" | "error";
@@ -42,6 +49,7 @@ interface Status {
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "compose", label: "Compose" },
+  { id: "outreach", label: "Outreach" },
   { id: "templates", label: "Templates" },
   { id: "jobs", label: "Jobs" },
   { id: "profile", label: "Profile" }
@@ -52,6 +60,7 @@ const EMPTY_CONTEXT: TabContext = {
   page: "other",
   hasComposer: false,
   recipientName: "",
+  recipientProfileUrl: "",
   jobDraft: null
 };
 
@@ -60,6 +69,12 @@ export function App() {
   const [tabContext, setTabContext] = useState<TabContext>(EMPTY_CONTEXT);
   const [activeTab, setActiveTab] = useState<TabId>("compose");
   const [recipientName, setRecipientName] = useState("");
+  /**
+   * The name and profile URL that were read off the page together. Kept as a
+   * pair so that typing over the name discards the URL — otherwise the next
+   * person copied would be logged against the previous person's identity.
+   */
+  const [detected, setDetected] = useState({ name: "", profileUrl: "" });
   const [jobDraft, setJobDraft] = useState<JobDraft>(EMPTY_DRAFT);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,6 +89,7 @@ export function App() {
 
       setTabContext(context);
       setRecipientName(context.recipientName);
+      setDetected({ name: context.recipientName, profileUrl: context.recipientProfileUrl });
 
       if (context.jobDraft) {
         setJobDraft(context.jobDraft);
@@ -82,6 +98,11 @@ export function App() {
   }, []);
 
   const activeJob = useMemo(() => (state ? getActiveJob(state) : null), [state]);
+
+  const recipientProfileUrl = useMemo(() => {
+    const current = recipientName.trim().toLowerCase();
+    return current && current === detected.name.trim().toLowerCase() ? detected.profileUrl : "";
+  }, [recipientName, detected]);
   const activeTemplate = useMemo(() => (state ? getActiveTemplate(state) : null), [state]);
 
   /**
@@ -112,9 +133,9 @@ export function App() {
 
   async function handleDetectRecipient(): Promise<void> {
     const response = await sendTabMessage<RecipientResponse>({ type: "GET_RECIPIENT_NAME" });
-    const detected = response?.ok ? response.recipientName.trim() : "";
+    const detectedName = response?.ok ? response.recipientName.trim() : "";
 
-    if (!detected) {
+    if (!detectedName) {
       setStatus({
         tone: "error",
         text: "No name found. Open the person's profile or your chat with them, then try again."
@@ -122,8 +143,9 @@ export function App() {
       return;
     }
 
-    setRecipientName(detected);
-    setStatus({ tone: "success", text: `Recipient set to ${detected}.` });
+    setRecipientName(detectedName);
+    setDetected({ name: detectedName, profileUrl: response?.recipientProfileUrl ?? "" });
+    setStatus({ tone: "success", text: `Recipient set to ${detectedName}.` });
   }
 
   async function handleCaptureJob(): Promise<void> {
@@ -147,11 +169,46 @@ export function App() {
 
     try {
       await copyToClipboard(message);
-      setStatus({ tone: "success", text: "Copied. Paste it into LinkedIn and send it yourself." });
     } catch (error) {
       setStatus({
         tone: "error",
         text: error instanceof Error ? error.message : "Could not copy the message."
+      });
+      setBusy(false);
+      return;
+    }
+
+    const person = recipientName.trim();
+
+    if (!person || !activeTemplate) {
+      setStatus({ tone: "success", text: "Copied. Paste it into LinkedIn and send it yourself." });
+      setBusy(false);
+      return;
+    }
+
+    // The copy already succeeded, so a logging failure must not read as a
+    // failed copy — the user needs to know the message is on their clipboard.
+    try {
+      setState(
+        await logOutreach({
+          personName: person,
+          profileUrl: recipientProfileUrl,
+          companyName: activeJob?.companyName ?? "",
+          jobId: activeJob?.id ?? null,
+          jobTitle: activeJob?.jobTitle ?? "",
+          templateId: activeTemplate.id,
+          templateCategory: activeTemplate.category
+        })
+      );
+
+      setStatus({
+        tone: "success",
+        text: `Copied, and ${person} was logged under Outreach.`
+      });
+    } catch {
+      setStatus({
+        tone: "success",
+        text: "Copied. Paste it into LinkedIn and send it yourself."
       });
     } finally {
       setBusy(false);
@@ -240,13 +297,28 @@ export function App() {
           activeJob={activeJob}
           activeTemplate={activeTemplate}
           recipientName={recipientName}
+          recipientProfileUrl={recipientProfileUrl}
           onRecipientNameChange={setRecipientName}
+          onGoToOutreach={() => setActiveTab("outreach")}
           onDetectRecipient={() => void handleDetectRecipient()}
           onCaptureJob={() => void handleCaptureJob()}
           onSelectJob={(jobId) => void run(() => setActiveJob(jobId))}
           onSelectTemplate={(templateId) => void run(() => setActiveTemplate(templateId))}
           onCopy={(message) => void handleCopy(message)}
           onGoToProfile={() => setActiveTab("profile")}
+          busy={busy}
+        />
+      ) : null}
+
+      {activeTab === "outreach" ? (
+        <OutreachTab
+          state={state}
+          onSetStage={(recordId, stage: OutreachStage) =>
+            void run(() => setOutreachStage(recordId, stage))
+          }
+          onSaveNotes={(recordId, notes) => void run(() => updateOutreachNotes(recordId, notes))}
+          onDelete={(recordId) => void run(() => deleteOutreachRecord(recordId), "Removed.")}
+          onClear={() => void run(() => clearOutreach(), "Outreach log cleared.")}
           busy={busy}
         />
       ) : null}

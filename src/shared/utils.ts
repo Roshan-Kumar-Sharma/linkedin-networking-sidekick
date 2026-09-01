@@ -52,3 +52,30 @@ export function createId(prefix: string): string {
 export function nowIso(): string {
   return new Date().toISOString();
 }
+
+/**
+ * Reduces any LinkedIn profile link to `https://www.linkedin.com/in/<slug>`.
+ * The same person reached from a conversation, a search result, and their own
+ * page yields three different URLs; the outreach log needs them to collapse to
+ * one identity. Returns "" for anything that is not a profile link.
+ */
+export function canonicalProfileUrl(rawUrl: string): string {
+  const value = trimToEmpty(rawUrl);
+
+  if (!value) {
+    return "";
+  }
+
+  const match = value.match(/\/in\/([^/?#]+)/);
+  const slug = match?.[1];
+
+  if (!slug) {
+    return "";
+  }
+
+  try {
+    return `https://www.linkedin.com/in/${decodeURIComponent(slug).toLowerCase()}`;
+  } catch {
+    return `https://www.linkedin.com/in/${slug.toLowerCase()}`;
+  }
+}

@@ -2,11 +2,17 @@ import {
   companyNameSelectors,
   composerSelectors,
   jobTitleSelectors,
+  profileLinkSelectors,
   profileNameSelectors,
   recipientNameSelectors
 } from "./selectors";
 import type { JobDraft } from "../shared/types";
-import { cleanLinkedInUrl, dedupeWhitespace, trimToEmpty } from "../shared/utils";
+import {
+  canonicalProfileUrl,
+  cleanLinkedInUrl,
+  dedupeWhitespace,
+  trimToEmpty
+} from "../shared/utils";
 
 interface ParsedTitle {
   jobTitle: string;
@@ -66,19 +72,6 @@ function looksLikeRecipientName(value: string): boolean {
 }
 
 function extractRecipientNameFromProfileLinks(documentRoot: Document): string {
-  const profileLinkSelectors = [
-    ".msg-s-profile-card-one-to-one a.profile-card-one-to-one__profile-link",
-    ".msg-overlay-conversation-bubble-header a[href^='/in/']",
-    ".msg-overlay-conversation-bubble-header a[href*='linkedin.com/in/']",
-    ".artdeco-entity-lockup__title a.profile-card-one-to-one__profile-link",
-    ".artdeco-entity-lockup__title a[href^='/in/']",
-    ".artdeco-entity-lockup__title a[href*='linkedin.com/in/']",
-    "a.profile-card-one-to-one__profile-link[href^='/in/']",
-    "a.profile-card-one-to-one__profile-link[href*='linkedin.com/in/']",
-    "a[href^='/in/']",
-    "a[href*='linkedin.com/in/']"
-  ];
-
   for (const selector of profileLinkSelectors) {
     const anchors = Array.from(documentRoot.querySelectorAll<HTMLAnchorElement>(selector));
 
@@ -319,4 +312,38 @@ export function extractProfileName(documentRoot: Document): string {
   );
 
   return looksLikeRecipientName(metaValue) ? metaValue : "";
+}
+
+/**
+ * Finds the profile URL of the person the user is looking at. On a profile page
+ * that is the page itself; in a conversation it is the first anchor that also
+ * carries a plausible name, so the URL and the name describe the same person.
+ */
+export function extractRecipientProfileUrl(documentRoot: Document, pageUrl: string): string {
+  if (isProfilePage(new URL(pageUrl, "https://www.linkedin.com").pathname)) {
+    return canonicalProfileUrl(pageUrl);
+  }
+
+  for (const selector of profileLinkSelectors) {
+    for (const anchor of Array.from(
+      documentRoot.querySelectorAll<HTMLAnchorElement>(selector)
+    )) {
+      const href = anchor.getAttribute("href") ?? "";
+      const profileUrl = canonicalProfileUrl(href);
+
+      if (!profileUrl) {
+        continue;
+      }
+
+      const label = normalizeRecipientName(
+        dedupeWhitespace(anchor.innerText || anchor.textContent || "")
+      );
+
+      if (looksLikeRecipientName(label)) {
+        return profileUrl;
+      }
+    }
+  }
+
+  return "";
 }

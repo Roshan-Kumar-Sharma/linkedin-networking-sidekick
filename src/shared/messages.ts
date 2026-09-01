@@ -18,4 +18,5 @@ export interface JobDraftResponse {
 export interface RecipientResponse {
   ok: boolean;
   recipientName: string;
+  recipientProfileUrl: string;
 }

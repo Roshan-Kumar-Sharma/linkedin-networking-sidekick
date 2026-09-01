@@ -1,6 +1,7 @@
 import {
   createEmptyProfile,
   LEGACY_STORAGE_KEY,
+  MAX_OUTREACH_RECORDS,
   MAX_RECENT_JOBS,
   MAX_TEMPLATES,
   STARTER_TEMPLATES,
@@ -13,11 +14,21 @@ import type {
   JobContext,
   JobDraft,
   MessageTemplate,
+  OutreachRecord,
+  OutreachStage,
   TemplateCategory,
   UserProfile
 } from "./types";
-import { SCHEMA_VERSION } from "./types";
-import { cleanLinkedInUrl, createId, createJobId, nowIso, trimToEmpty } from "./utils";
+import { OUTREACH_STAGES, SCHEMA_VERSION } from "./types";
+import {
+  canonicalProfileUrl,
+  cleanLinkedInUrl,
+  createId,
+  createJobId,
+  dedupeWhitespace,
+  nowIso,
+  trimToEmpty
+} from "./utils";
 
 const CATEGORIES: TemplateCategory[] = [
   "referral",
@@ -57,6 +68,7 @@ export function createInitialState(): ExtensionState {
     activeJobId: null,
     templates,
     activeTemplateId: templates[0]?.id ?? null,
+    outreach: [],
     onboardingCompletedAt: null
   };
 }
@@ -146,6 +158,84 @@ function normalizeTemplates(raw: unknown): MessageTemplate[] {
   return templates.length ? templates : buildStarterTemplates();
 }
 
+
+function stageRank(stage: OutreachStage): number {
+  return OUTREACH_STAGES.indexOf(stage);
+}
+
+/**
+ * Identity for a person. A profile URL is authoritative when we have one;
+ * otherwise fall back to their name scoped to the company, which is the best
+ * available guess and keeps the same person from appearing twice per company.
+ */
+function outreachIdentity(profileUrl: string, personName: string, companyName: string): string {
+  const canonical = canonicalProfileUrl(profileUrl);
+
+  if (canonical) {
+    return `url:${canonical}`;
+  }
+
+  return `name:${dedupeWhitespace(personName).toLowerCase()}|${dedupeWhitespace(
+    companyName
+  ).toLowerCase()}`;
+}
+
+function normalizeOutreachRecord(
+  raw: Partial<OutreachRecord> | undefined
+): OutreachRecord | null {
+  const personName = dedupeWhitespace(raw?.personName ?? "");
+
+  if (!personName) {
+    return null;
+  }
+
+  const timestamp = trimToEmpty(raw?.lastTouchedAt) || nowIso();
+  const stage = OUTREACH_STAGES.includes(raw?.stage as OutreachStage)
+    ? (raw?.stage as OutreachStage)
+    : "messaged";
+  const touchCount = Number.isFinite(raw?.touchCount) ? Math.max(1, Number(raw?.touchCount)) : 1;
+
+  return {
+    id: trimToEmpty(raw?.id) || createId("out"),
+    personName,
+    profileUrl: canonicalProfileUrl(raw?.profileUrl ?? ""),
+    companyName: trimToEmpty(raw?.companyName),
+    jobId: trimToEmpty(raw?.jobId) || null,
+    jobTitle: trimToEmpty(raw?.jobTitle),
+    templateId: trimToEmpty(raw?.templateId) || null,
+    stage,
+    invitedAt: trimToEmpty(raw?.invitedAt) || null,
+    messagedAt: trimToEmpty(raw?.messagedAt) || null,
+    acceptedAt: trimToEmpty(raw?.acceptedAt) || null,
+    repliedAt: trimToEmpty(raw?.repliedAt) || null,
+    lastTouchedAt: timestamp,
+    touchCount,
+    notes: trimToEmpty(raw?.notes)
+  };
+}
+
+function normalizeOutreach(raw: unknown): OutreachRecord[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const seenIds = new Set<string>();
+
+  return raw
+    .map((entry) => normalizeOutreachRecord(entry as Partial<OutreachRecord>))
+    .filter((record): record is OutreachRecord => record !== null)
+    .filter((record) => {
+      if (seenIds.has(record.id)) {
+        return false;
+      }
+
+      seenIds.add(record.id);
+      return true;
+    })
+    .sort((left, right) => right.lastTouchedAt.localeCompare(left.lastTouchedAt))
+    .slice(0, MAX_OUTREACH_RECORDS);
+}
+
 function normalizeState(raw: Partial<ExtensionState> | undefined): ExtensionState {
   const jobs = Array.isArray(raw?.jobs)
     ? raw.jobs.filter(isValidJob).slice(0, MAX_RECENT_JOBS)
@@ -166,6 +256,7 @@ function normalizeState(raw: Partial<ExtensionState> | undefined): ExtensionStat
     activeJobId,
     templates,
     activeTemplateId,
+    outreach: normalizeOutreach(raw?.outreach),
     onboardingCompletedAt: trimToEmpty(raw?.onboardingCompletedAt) || null
   };
 }
@@ -205,6 +296,7 @@ function migrateLegacyState(legacy: LegacyState): ExtensionState {
     activeJobId: legacy.activeJobId ?? null,
     templates: templates.length ? templates : buildStarterTemplates(),
     activeTemplateId: null,
+    outreach: [],
     onboardingCompletedAt: null
   });
 }
@@ -427,6 +519,167 @@ export async function deleteJob(jobId: string): Promise<ExtensionState> {
 export async function clearJobs(): Promise<ExtensionState> {
   const state = await getState();
   return writeState({ ...state, jobs: [], activeJobId: null });
+}
+
+
+export interface OutreachInput {
+  personName: string;
+  profileUrl: string;
+  companyName: string;
+  jobId: string | null;
+  jobTitle: string;
+  templateId: string | null;
+  templateCategory: TemplateCategory;
+}
+
+/**
+ * A connection request note means the invitation is going out now; every other
+ * kind of template means a message is being sent to someone already connected.
+ */
+function stageForCategory(category: TemplateCategory): OutreachStage {
+  return category === "connection-note" ? "invited" : "messaged";
+}
+
+export function findOutreachMatch(
+  records: OutreachRecord[],
+  profileUrl: string,
+  personName: string,
+  companyName: string
+): OutreachRecord | null {
+  const identity = outreachIdentity(profileUrl, personName, companyName);
+
+  return (
+    records.find(
+      (record) =>
+        outreachIdentity(record.profileUrl, record.personName, record.companyName) === identity
+    ) ?? null
+  );
+}
+
+/**
+ * Records that a message was copied for someone. Copying again for the same
+ * person updates the existing record rather than adding a second one, and a
+ * stage never moves backwards — a reply already logged is not undone by
+ * copying a follow-up.
+ */
+export async function logOutreach(input: OutreachInput): Promise<ExtensionState> {
+  const personName = dedupeWhitespace(input.personName);
+
+  if (!personName) {
+    return getState();
+  }
+
+  const state = await getState();
+  const timestamp = nowIso();
+  const profileUrl = canonicalProfileUrl(input.profileUrl);
+  const companyName = trimToEmpty(input.companyName);
+  const targetStage = stageForCategory(input.templateCategory);
+  const existing = findOutreachMatch(state.outreach, profileUrl, personName, companyName);
+
+  if (existing) {
+    // Only ever advance, and never past `messaged` — acceptances and replies
+    // are the user's to record.
+    const stage =
+      stageRank(targetStage) > stageRank(existing.stage) ? targetStage : existing.stage;
+
+    const updated: OutreachRecord = {
+      ...existing,
+      personName,
+      profileUrl: profileUrl || existing.profileUrl,
+      companyName: companyName || existing.companyName,
+      jobId: input.jobId ?? existing.jobId,
+      jobTitle: trimToEmpty(input.jobTitle) || existing.jobTitle,
+      templateId: input.templateId ?? existing.templateId,
+      stage,
+      invitedAt: targetStage === "invited" ? existing.invitedAt ?? timestamp : existing.invitedAt,
+      messagedAt:
+        targetStage === "messaged" ? existing.messagedAt ?? timestamp : existing.messagedAt,
+      lastTouchedAt: timestamp,
+      touchCount: existing.touchCount + 1
+    };
+
+    return writeState({
+      ...state,
+      outreach: [updated, ...state.outreach.filter((record) => record.id !== existing.id)]
+    });
+  }
+
+  const record: OutreachRecord = {
+    id: createId("out"),
+    personName,
+    profileUrl,
+    companyName,
+    jobId: input.jobId,
+    jobTitle: trimToEmpty(input.jobTitle),
+    templateId: input.templateId,
+    stage: targetStage,
+    invitedAt: targetStage === "invited" ? timestamp : null,
+    messagedAt: targetStage === "messaged" ? timestamp : null,
+    acceptedAt: null,
+    repliedAt: null,
+    lastTouchedAt: timestamp,
+    touchCount: 1,
+    notes: ""
+  };
+
+  return writeState({
+    ...state,
+    outreach: [record, ...state.outreach].slice(0, MAX_OUTREACH_RECORDS)
+  });
+}
+
+/** Stamps the timestamp that goes with a stage, when moving there by hand. */
+export async function setOutreachStage(
+  recordId: string,
+  stage: OutreachStage
+): Promise<ExtensionState> {
+  const state = await getState();
+  const timestamp = nowIso();
+
+  return writeState({
+    ...state,
+    outreach: state.outreach.map((record) =>
+      record.id === recordId
+        ? {
+            ...record,
+            stage,
+            invitedAt: stage === "invited" ? record.invitedAt ?? timestamp : record.invitedAt,
+            acceptedAt: stage === "accepted" ? record.acceptedAt ?? timestamp : record.acceptedAt,
+            messagedAt: stage === "messaged" ? record.messagedAt ?? timestamp : record.messagedAt,
+            repliedAt: stage === "replied" ? record.repliedAt ?? timestamp : record.repliedAt,
+            lastTouchedAt: timestamp
+          }
+        : record
+    )
+  });
+}
+
+export async function updateOutreachNotes(
+  recordId: string,
+  notes: string
+): Promise<ExtensionState> {
+  const state = await getState();
+
+  return writeState({
+    ...state,
+    outreach: state.outreach.map((record) =>
+      record.id === recordId ? { ...record, notes: trimToEmpty(notes) } : record
+    )
+  });
+}
+
+export async function deleteOutreachRecord(recordId: string): Promise<ExtensionState> {
+  const state = await getState();
+
+  return writeState({
+    ...state,
+    outreach: state.outreach.filter((record) => record.id !== recordId)
+  });
+}
+
+export async function clearOutreach(): Promise<ExtensionState> {
+  const state = await getState();
+  return writeState({ ...state, outreach: [] });
 }
 
 export function buildBackup(state: ExtensionState): BackupPayload {

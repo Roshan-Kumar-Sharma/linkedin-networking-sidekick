@@ -6,12 +6,13 @@ Everything is stored under a single `chrome.storage.local` key: **`referralSidek
 
 ```ts
 interface ExtensionState {
-  schemaVersion: number;              // currently 2
+  schemaVersion: number;              // currently 3
   profile: UserProfile;
   jobs: JobContext[];                 // newest first, capped at 50
   activeJobId: string | null;
   templates: MessageTemplate[];       // at least 1, capped at 50
   activeTemplateId: string | null;
+  outreach: OutreachRecord[];         // newest first, capped at 500
   onboardingCompletedAt: string | null;
 }
 ```
@@ -80,6 +81,72 @@ updates one entry instead of creating a duplicate. `cleanLinkedInUrl` strips `?r
 similar tracking parameters first, which is what makes the dedupe reliable — the same job
 reached from two different search results produces the same ID.
 
+### `OutreachRecord`
+
+One person you contacted about one job. Written automatically when a message is copied.
+
+```ts
+type OutreachStage = "invited" | "accepted" | "messaged" | "replied" | "closed";
+
+interface OutreachRecord {
+  id: string;
+  personName: string;
+  profileUrl: string;         // canonical, or "" when it could not be read
+  companyName: string;
+  jobId: string | null;
+  jobTitle: string;
+  templateId: string | null;
+  stage: OutreachStage;
+  invitedAt: string | null;
+  messagedAt: string | null;
+  acceptedAt: string | null;  // set by hand
+  repliedAt: string | null;   // set by hand
+  lastTouchedAt: string;
+  touchCount: number;
+  notes: string;
+}
+```
+
+`OUTREACH_STAGES` in `types.ts` is ordered, and that order **is** the funnel. `stageRank()`
+indexes into it, so reordering the array changes which transitions count as forward.
+
+#### Identity and deduplication
+
+Copying a second message for the same person must update their record, not add another. The
+identity key is computed by `outreachIdentity()`:
+
+1. **A canonical profile URL when one is available** — `url:https://www.linkedin.com/in/slug`.
+   `canonicalProfileUrl()` lowercases the slug and strips the origin, query, and fragment,
+   so the same person reached from their own page, a search result, and a conversation all
+   collapse to one identity.
+2. **Otherwise name plus company** — `name:priya raman|acme corp`. Weaker, but it keeps the
+   same person from appearing twice per company, and scoping to the company means two
+   different people who share a name at different employers stay separate.
+
+> **The trap this design walks around:** the popup only treats a detected profile URL as
+> valid while the recipient name still matches the name it was detected alongside. Type
+> over the name and the URL is discarded. Without that, the next person copied inherits the
+> previous person's profile URL and silently overwrites their record. There is a regression
+> test for exactly this.
+
+#### Stage transitions
+
+Logging a copy sets a target stage from the template's category — `connection-note` means
+`invited`, everything else means `messaged` — and then **only ever moves forward**:
+
+```
+stage = max(currentStage, targetStage)
+```
+
+Consequences worth knowing:
+
+- Copying a follow-up for someone already marked `replied` does not knock them back to
+  `messaged`.
+- Automatic logging never advances past `messaged`. `accepted`, `replied`, and `closed` are
+  the user's to set, because nothing detects them.
+- Stage timestamps are stamped once. Moving to `accepted`, away, and back keeps the
+  original `acceptedAt`.
+
 ## Invariants
 
 `normalizeState()` runs on every single read and guarantees:
@@ -90,6 +157,9 @@ reached from two different search results produces the same ID.
 - `activeJobId` and `activeTemplateId` either point at a live entry or are `null`.
 - `customFields` keys are stripped to `[A-Za-z0-9_]` and empty keys are dropped, so a key
   can always be referenced as `{{key}}`.
+- `outreach` entries always have a non-empty `personName`; anything else is dropped. IDs
+  are unique, `profileUrl` is re-canonicalised on read, `touchCount` is at least 1, and the
+  list is sorted newest-touched first.
 - `schemaVersion` is set to the current constant.
 
 If the normalised object differs from what was stored, the repaired version is written back
@@ -125,6 +195,17 @@ message. The old text keeps working because every v1 placeholder (`{{name}}`,
 The legacy key is removed once the migration is written, so it runs exactly once.
 `tests/storage.test.ts` covers the migration, its idempotency, and the verbatim-body
 guarantee.
+
+### v2 → v3 (1.0.0 → 1.1.0)
+
+Purely additive: `outreach` is a new array, and `normalizeState()` defaults a missing or
+malformed value to `[]`. No migration function is needed — a v2 blob is read, repaired, and
+written back as v3 on the next popup open, with profile, templates, jobs, and onboarding
+state untouched.
+
+`SCHEMA_VERSION` was still bumped. It is the number the sync protocol in
+[web-platform.md](web-platform.md) will negotiate on, so it needs to track the shape even
+when normalisation absorbs the change.
 
 ### Writing the next migration
 

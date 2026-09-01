@@ -13,10 +13,11 @@ test("a fresh install seeds starter templates and no personal data", async () =>
   const { ensureInitialized } = await import("../src/shared/storage");
   const state = await ensureInitialized();
 
-  assert.equal(state.schemaVersion, 2);
+  assert.equal(state.schemaVersion, 3);
   assert.equal(state.profile.fullName, "");
   assert.equal(state.jobs.length, 0);
   assert.ok(state.templates.length >= 4);
+  assert.deepEqual(state.outreach, []);
   assert.equal(state.onboardingCompletedAt, null);
 
   const serialized = JSON.stringify(state);
@@ -192,7 +193,7 @@ test("importing a foreign JSON file is refused", async () => {
 
 test("corrupt stored state is repaired instead of crashing", async () => {
   installChromeStub({
-    [STATE_KEY]: { schemaVersion: 2, jobs: "nope", templates: 42, profile: null }
+    [STATE_KEY]: { schemaVersion: 2, jobs: "nope", templates: 42, profile: null, outreach: "no" }
   });
 
   const { ensureInitialized } = await import("../src/shared/storage");
@@ -200,5 +201,48 @@ test("corrupt stored state is repaired instead of crashing", async () => {
 
   assert.deepEqual(state.jobs, []);
   assert.ok(state.templates.length >= 4);
+  assert.deepEqual(state.outreach, []);
   assert.equal(state.profile.fullName, "");
+});
+
+test("a v2 install gains an empty outreach log without losing anything", async () => {
+  installChromeStub({
+    [STATE_KEY]: {
+      schemaVersion: 2,
+      profile: { fullName: "Ada Lovelace", customFields: [] },
+      jobs: [
+        {
+          id: "job_old",
+          companyName: "Acme Corp",
+          jobTitle: "Backend Engineer",
+          jobLink: "https://www.linkedin.com/jobs/view/1",
+          capturedAt: "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      activeJobId: "job_old",
+      templates: [
+        {
+          id: "tpl_kept",
+          label: "Mine",
+          category: "referral",
+          body: "Hi {{recipientFirstName}}",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      activeTemplateId: "tpl_kept",
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z"
+    }
+  });
+
+  const { ensureInitialized } = await import("../src/shared/storage");
+  const state = await ensureInitialized();
+
+  assert.equal(state.schemaVersion, 3);
+  assert.deepEqual(state.outreach, []);
+  assert.equal(state.profile.fullName, "Ada Lovelace");
+  assert.equal(state.templates.length, 1);
+  assert.equal(state.templates[0]?.body, "Hi {{recipientFirstName}}");
+  assert.equal(state.jobs.length, 1);
+  assert.equal(state.onboardingCompletedAt, "2026-01-01T00:00:00.000Z");
 });

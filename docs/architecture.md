@@ -20,7 +20,7 @@ Three rules shaped every decision here:
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  Popup  (React 19, src/popup/)                                  │
-│  Compose · Templates · Jobs · Profile                           │
+│  Compose · Outreach · Templates · Jobs · Profile                │
 │  Owns all UI state. Reads and writes storage directly.          │
 └────────────┬──────────────────────────────┬─────────────────────┘
              │ chrome.storage.local         │ chrome.tabs.sendMessage
@@ -83,9 +83,16 @@ inspectTemplate(body, variables) ──► blank / unknown placeholder warnings
         ▼
 User clicks Copy ──► navigator.clipboard.writeText()
         │
+        ├──► logOutreach({ person, profileUrl, job, templateCategory })
+        │       records or updates one OutreachRecord
+        │
         ▼
 User pastes into LinkedIn and presses send themselves
 ```
+
+The clipboard write is awaited and reported **before** the log is written. A storage failure
+must never render as "could not copy" — the user needs to know the text is on their
+clipboard regardless.
 
 ## Module map
 
@@ -105,6 +112,7 @@ User pastes into LinkedIn and presses send themselves
 | `src/popup/App.tsx` | Shell: tabs, status banner, onboarding gate, and every mutation handler. |
 | `src/popup/chrome-bridge.ts` | Tab messaging, content-script re-injection, clipboard, file download. |
 | `src/popup/components/` | One component per tab, plus `Field` and `Onboarding`. |
+| `src/popup/components/OutreachTab.tsx` | The outreach log, grouped by stage. Row-level state (expanded, unsaved note) is local to the row. |
 
 ## Key decisions and why
 
